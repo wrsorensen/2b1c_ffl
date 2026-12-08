@@ -1,5 +1,15 @@
 /*
   2B1C FFL
+  v1.6.31 - Standings redesign for mobile. Old row layout was a single
+  nowrap line (rank | name | "{record} - {PF} PF") that squeezed a long
+  team name and the stats together - on a phone, names already truncated
+  before adding a third stat. New renderStandingRow_ is two lines: full-
+  width rank+name on top, a wrapping row of labeled stat chips (Record /
+  Div / PF) below. Also adds the division/conference record itself
+  (divisionWins/Losses/Ties, new formatDivisionRecord_) - ESPN was already
+  being asked for it, Code/ESPN.gs just never read record.division, only
+  record.overall. Needs the matching ESPN.gs v1.6.9.24 deployed too.
+
   v1.6.30 - Caught live right after v1.6.29 shipped: a second wastedTalent
   template ("let X points rot on the bench") also named a team but no
   player, which reads exactly like Manager Malfunction's whole-bench
@@ -1966,14 +1976,32 @@ function renderEspnStandings(standings, week, divisions) {
   const groups = groupStandingsByDivision_(standings, divisions);
   rows.innerHTML = groups.map((group) => `
     ${group.name ? `<div class="standings-division-header">${escapeHtml(group.name)}</div>` : ""}
-    ${group.teams.map((team, index) => `
-      <div class="standing-row-clickable" data-team-id="${escapeHtml(String(team.teamId || ""))}" data-team-name="${escapeHtml(team.teamName || `Team ${team.teamId || index + 1}`)}" role="button" tabindex="0">
-        <b>${index + 1}</b>
-        <span>${escapeHtml(team.teamName || `Team ${team.teamId || index + 1}`)}</span>
-        <small>${formatRecord_(team)} - ${formatPoints_(team.pointsFor)} PF</small>
-      </div>
-    `).join("")}
+    ${group.teams.map((team, index) => renderStandingRow_(team, index)).join("")}
   `).join("");
+}
+
+// Two-line layout instead of the old single-row "rank | name | stat"
+// grid - a long team name + three stats (overall, division, PF) can't all
+// fit on one line on a phone without truncating/squeezing, so the name
+// gets its own full-width line and the stats get a labeled row below it.
+function renderStandingRow_(team, index) {
+  const teamLabel = team.teamName || `Team ${team.teamId || index + 1}`;
+  const hasDivisionGames =
+    Number(team.divisionWins || 0) + Number(team.divisionLosses || 0) + Number(team.divisionTies || 0) > 0;
+
+  return `
+    <div class="standing-row-clickable" data-team-id="${escapeHtml(String(team.teamId || ""))}" data-team-name="${escapeHtml(teamLabel)}" role="button" tabindex="0">
+      <div class="standing-row-main">
+        <b>${index + 1}</b>
+        <span>${escapeHtml(teamLabel)}</span>
+      </div>
+      <div class="standing-row-stats">
+        <span class="standing-stat"><small>Record</small>${formatRecord_(team)}</span>
+        ${hasDivisionGames ? `<span class="standing-stat"><small>Div</small>${formatDivisionRecord_(team)}</span>` : ""}
+        <span class="standing-stat"><small>PF</small>${formatPoints_(team.pointsFor)}</span>
+      </div>
+    </div>
+  `;
 }
 
 // The green live dot now lives up by the global "Updated ..." timestamp
@@ -2529,6 +2557,10 @@ function getVisibleScoreboardGames_(scoreboard, week) {
 
 function formatRecord_(team) {
   return `${Number(team.wins || 0)}-${Number(team.losses || 0)}${Number(team.ties || 0) ? `-${Number(team.ties || 0)}` : ""}`;
+}
+
+function formatDivisionRecord_(team) {
+  return `${Number(team.divisionWins || 0)}-${Number(team.divisionLosses || 0)}${Number(team.divisionTies || 0) ? `-${Number(team.divisionTies || 0)}` : ""}`;
 }
 
 function formatPoints_(points) {
