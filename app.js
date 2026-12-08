@@ -1,5 +1,12 @@
 /*
   2B1C FFL
+  v1.6.30 - Caught live right after v1.6.29 shipped: a second wastedTalent
+  template ("let X points rot on the bench") also named a team but no
+  player, which reads exactly like Manager Malfunction's whole-bench
+  total even though Wasted Talent is always a single player - genuinely
+  confusing, not just a rotation artifact this time. Added the player's
+  name back into that line.
+
   v1.6.29 - Hot Sheet template rotation was broken: hotSheetTemplateIndex_
   hashed "{week}-{category}" directly and modded it, and that hash has
   weak avalanche on short sequential strings - confirmed live, mercyKilling
@@ -2207,7 +2214,7 @@ const HOT_SHEET_TEMPLATES = {
     (d) => `${escapeHtml(d.playerName)} dropped ${formatScore_(d.points)} points doing jack shit for ${hlTeam_(d.teamName)}. Pure waste.`,
     (d) => `${hlTeam_(d.teamName)} benched ${escapeHtml(d.playerName)} and still has the balls to talk shit. Pathetic.`,
     (d) => `${escapeHtml(d.playerName)} put up ${formatScore_(d.points)} riding pine for ${hlTeam_(d.teamName)}. All dressed up, no action - like your sex life.`,
-    (d) => `${hlTeam_(d.teamName)} let ${formatScore_(d.points)} points rot on the bench. Incompetence at its finest.`
+    (d) => `${hlTeam_(d.teamName)} let ${escapeHtml(d.playerName)} rot on the bench for ${formatScore_(d.points)}. Incompetence at its finest.`
   ],
   managerMalfunction: [
     (d) => `${hlTeam_(d.teamName)} left a combined ${formatScore_(d.points)} points stranded on the bench. Brutal roster management.`,
