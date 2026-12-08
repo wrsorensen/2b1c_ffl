@@ -1,5 +1,20 @@
 /*
   2B1C FFL
+  v1.6.29 - Hot Sheet template rotation was broken: hotSheetTemplateIndex_
+  hashed "{week}-{category}" directly and modded it, and that hash has
+  weak avalanche on short sequential strings - confirmed live, mercyKilling
+  repeated the same line 4 weeks straight (wk 10-13), seriouslyWtf 3 weeks
+  straight. Replaced with a deterministic shuffled ORDER per category (via
+  a real splitmix32-style integer mixer, not string hashing) and step
+  through one slot per week - guarantees every template in a category
+  fires once before any of them repeat. Repeats are still mathematically
+  unavoidable past 5 occurrences of a category that fires every single
+  week (only 5 lines exist per category) - that needs more templates
+  written, not a logic fix, flagged separately. Also: one of the 5
+  wastedTalent templates never named the team at all (the "riding pine"
+  one) - caught live since it kept landing on it under the still-broken
+  rotation. Fixed the line itself too, independent of the rotation fix.
+
   v1.6.27 - Historic weeks now auto-collapse the Hot Sheet card when you
   arrow/pick your way to a past week, so you land on the week's scoreboard
   without the recap taking up the whole screen first. One-time nudge on
@@ -2191,7 +2206,7 @@ const HOT_SHEET_TEMPLATES = {
     (d) => `${hlTeam_(d.teamName)} left ${escapeHtml(d.playerName)} (${formatScore_(d.points)}) glued to the bench. Dumbass move.`,
     (d) => `${escapeHtml(d.playerName)} dropped ${formatScore_(d.points)} points doing jack shit for ${hlTeam_(d.teamName)}. Pure waste.`,
     (d) => `${hlTeam_(d.teamName)} benched ${escapeHtml(d.playerName)} and still has the balls to talk shit. Pathetic.`,
-    (d) => `${escapeHtml(d.playerName)} put up ${formatScore_(d.points)} riding pine. All dressed up, no action - like your sex life.`,
+    (d) => `${escapeHtml(d.playerName)} put up ${formatScore_(d.points)} riding pine for ${hlTeam_(d.teamName)}. All dressed up, no action - like your sex life.`,
     (d) => `${hlTeam_(d.teamName)} let ${formatScore_(d.points)} points rot on the bench. Incompetence at its finest.`
   ],
   managerMalfunction: [
@@ -2220,15 +2235,52 @@ const HOT_SHEET_TEMPLATES = {
 // Deterministic per-week pick instead of Math.random() - the same week's
 // card must read identically on every reload/refresh (and once it's
 // archived), not reshuffle its wording each time someone opens the app.
-// Seeding off week + category means each week's line is stable, and a
-// different week naturally lands on a different template.
-function hotSheetTemplateIndex_(week, key, count) {
-  const seed = `${week}-${key}`;
-  let hash = 0;
-  for (let i = 0; i < seed.length; i++) {
-    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+//
+// v1.6.29 fix: the old version hashed "{week}-{key}" directly and took it
+// mod count - a weak hash on short, sequential strings like "10-x"/"11-x"
+// has bad avalanche, so it was landing on the SAME template several weeks
+// running instead of rotating (confirmed live: mercyKilling repeated 4
+// weeks straight, seriouslyWtf 3 weeks straight). Fixed by building a
+// deterministic shuffled ORDER of all `count` templates per category (via
+// a real integer mixer, not string hashing), then stepping through that
+// order one slot per week. That guarantees every template in a category
+// gets used once before any of them repeat - no more early/clustered
+// repeats. It can't make a category with only 5 lines never repeat across
+// an entire ~17-week season (5 lines firing every week WILL cycle back
+// starting week 6) - that needs more templates written, a separate ask.
+function hotSheetTemplateOrder_(key, count) {
+  const seedStr = String(key);
+  let seed = 0;
+  for (let i = 0; i < seedStr.length; i++) {
+    seed = (seed * 31 + seedStr.charCodeAt(i)) >>> 0;
   }
-  return hash % count;
+
+  // splitmix32-style mixer - good avalanche even on small sequential seeds,
+  // which is exactly what the old per-week string hash lacked.
+  const nextRand_ = () => {
+    seed = (seed + 0x9e3779b9) >>> 0;
+    let z = seed;
+    z = Math.imul(z ^ (z >>> 16), 0x21f0aaad);
+    z = Math.imul(z ^ (z >>> 15), 0x735a2d97);
+    z = (z ^ (z >>> 15)) >>> 0;
+    return z / 4294967296;
+  };
+
+  const order = Array.from({ length: count }, (_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(nextRand_() * (i + 1));
+    const tmp = order[i];
+    order[i] = order[j];
+    order[j] = tmp;
+  }
+  return order;
+}
+
+function hotSheetTemplateIndex_(week, key, count) {
+  if (count <= 0) return 0;
+  const order = hotSheetTemplateOrder_(key, count);
+  const position = ((Number(week) || 1) - 1) % count;
+  return order[position];
 }
 
 function pickHotSheetLine_(key, data, week) {
