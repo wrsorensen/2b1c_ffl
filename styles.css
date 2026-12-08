@@ -2466,6 +2466,76 @@ select:focus {
   margin-top: 0;
 }
 
+/* Standings row redesign (mobile-first): overrides the generic
+   .placeholder-rows > div 3-column grid (27px | name | stat, nowrap) that
+   this row used to share with other placeholder lists. A team name plus
+   THREE stats (overall record, division record, PF) can't all fit on one
+   nowrap line on a phone without truncating the name or squeezing the
+   numbers - so this is a two-line stacked layout instead: full-width
+   rank+name on line 1, a wrapping row of labeled stat chips on line 2. */
+.placeholder-rows > .standing-row-clickable {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 7px 6px;
+  min-height: 0;
+}
+
+.standing-row-main {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.standing-row-main b {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: var(--gold-soft);
+  background: rgba(216,180,93,.09);
+  font-size: .78rem;
+}
+
+.standing-row-main span {
+  min-width: 0;
+  color: var(--text);
+  font-size: .87rem;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.standing-row-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding-left: 35px;
+}
+
+.standing-stat {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: .78rem;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.standing-stat small {
+  font-size: .64rem;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
 /* ROSTER DRAWER */
 .standing-row-clickable,
 .team-name-clickable {
@@ -3269,6 +3339,19 @@ select:focus {
   .placeholder-rows small {
     grid-column: 2;
     margin-top: -5px;
+  }
+
+  /* Standings rows opted out of the generic placeholder-rows grid above
+     (see .placeholder-rows > .standing-row-clickable) - the small-screen
+     grid-column/margin-top tweak for plain "small" descendants would
+     otherwise bleed into the stat chip labels and shift them oddly. */
+  .standing-row-stats {
+    padding-left: 0;
+  }
+
+  .standing-stat small {
+    grid-column: auto;
+    margin-top: 0;
   }
 
   .rule-row {
