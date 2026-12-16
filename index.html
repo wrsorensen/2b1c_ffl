@@ -16,18 +16,13 @@
   <script>
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     OneSignalDeferred.push(async function (OneSignal) {
-      // App is served from a subfolder (github.io/2b1c_ffl), not the domain
-      // root. "path" tells OneSignal where to fetch serviceWorkerPath FROM -
-      // without it, serviceWorkerPath is resolved against site root and 404s.
-      // serviceWorkerParam.scope controls what the worker is allowed to control.
-      // NOTE: this must exactly match the repo name's real case - browsers
-      // treat these paths as case-sensitive even though GitHub Pages URLs
-      // redirect case-insensitively.
+      // v1.6.33 - site is served from the root of 2b1c.purosvagos.com, so
+      // the service worker lives at /OneSignalSDKWorker.js with scope "/".
+      // The old "/2b1c_ffl/" subfolder path (github.io days) 404'd here.
       await OneSignal.init({
         appId: "9ce1ef7d-f0cd-4b6a-b6ec-3c25e4fb31cb",
-        path: "/2b1c_ffl/",
         serviceWorkerPath: "OneSignalSDKWorker.js",
-        serviceWorkerParam: { scope: "/2b1c_ffl/" }
+        serviceWorkerParam: { scope: "/" }
       });
     });
   </script>
@@ -42,6 +37,7 @@
       </div>
 
       <div class="login-copy">
+        <h1>No mercy.<br><span>No refunds.</span></h1>
         <p class="lead">Your team is shit.</p>
       </div>
 
@@ -58,7 +54,7 @@
         <button class="secondary-btn subtle-btn saved-login-btn hidden" id="clearBtn" type="button">Clear Saved Login</button>
       </div>
 
-      <p id="loginStatus" class="status-line" aria-live="polite">v1.6.32 — Playoff bracket</p>
+      <p id="loginStatus" class="status-line" aria-live="polite">v1.6.33 — Scores first, fewer refreshes</p>
     </section>
   </main>
 
@@ -81,17 +77,15 @@
     </header>
 
     <section id="home" class="page active">
-      <section class="hero-card dashboard-hero">
-        <div class="hero-copy">
-          <span class="eyebrow">2026 League Headquarters</span>
-          <h2>No mercy.<br><span>No refunds.</span></h2>
-        </div>
-      </section>
-
       <section class="home-utility-row" aria-label="Status">
         <span id="heroLiveDot" class="status-chip-live-dot hidden" aria-hidden="true"></span>
         <span id="lastUpdatedText" class="hero-updated-text">Syncing league data…</span>
       </section>
+
+      <div id="espnErrorBanner" class="espn-error-banner hidden" role="status">
+        <span id="espnErrorText">ESPN didn't respond. Scores may be out of date.</span>
+        <button type="button" id="espnRetryBtn" class="espn-retry-btn">Retry</button>
+      </div>
 
       <button type="button" id="shitShowUnreadBanner" class="shitshow-unread-banner hidden" aria-label="View new Shit Show posts">
         <span id="shitShowUnreadBannerText"></span>
@@ -104,6 +98,7 @@
             <div>
               <h3 id="hotSheetTitle">The Hot Sheet</h3>
               <p id="hotSheetDateline" class="hot-sheet-dateline">Weekly Edition</p>
+              <p id="hotSheetTeaser" class="hot-sheet-teaser">Tap to read last week's damage</p>
             </div>
           </div>
           <div id="hotSheetBody" class="card-body hot-sheet-body">
@@ -153,7 +148,7 @@
 
       <section class="home-meta" aria-label="App status">
         <span id="espnSyncText">ESPN syncing...</span>
-        <span class="home-version">v1.6.32</span>
+        <span class="home-version">v1.6.33</span>
       </section>
     </section>
 
