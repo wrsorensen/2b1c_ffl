@@ -1,5 +1,16 @@
 /*
   2B1C FFL
+  v1.6.33 - Audit top 5. (1) Oracle button hidden on Shit Show so it stops
+  covering Send. (2) Scores first on Home: slogan moved to the login
+  screen, Hot Sheet starts collapsed to a one-line teaser (tap to open;
+  your own open/closed choice is still remembered). (3) Fewer server
+  calls: ESPN cards refresh every 2 minutes instead of every 25 seconds
+  (ESPN.gs caches 5 minutes anyway), Hot Sheet reuses loaded standings
+  and isn't re-fetched for the same week within 10 minutes. (4) One
+  "ESPN didn't respond" banner with a Retry button; read-only calls retry
+  once after a network error/timeout; a failed ESPN settings call no
+  longer flips the week to Week 1. (5) OneSignal init points at the site
+  root instead of the old /2b1c_ffl/ folder.
   v1.6.32 - Playoff bracket on Home. During playoff weeks the scoreboard
   card becomes the bracket: winners-bracket games as big tiles with seeds,
   live score, projection, a projected-share bar and who the winner faces
@@ -230,6 +241,16 @@ const HOME_CARD_IDS = ["standingsCard", "hotSheetCard"];
 const COMMISH_CARD_IDS = ["commishAnnounceCard", "commishPollsCard", "commishManagersCard"];
 
 const AUTO_REFRESH_MS = 25000;
+// ESPN cards (settings/standings/scoreboard/Hot Sheet) refresh on their own
+// slower clock; the 25s tick above only re-pulls league data (feed etc.).
+const ESPN_REFRESH_MS = 120000;
+const HOT_SHEET_REFRESH_MS = 600000;
+// Read-only actions that are safe to send twice. Writes (posts, votes,
+// admin changes) are never retried, so nothing can double-submit.
+const RETRYABLE_API_ACTIONS = new Set([
+  "getLoginBootstrap", "getAppData", "espnSettings", "espnStandings",
+  "espnScoreboard", "espnRosters", "getMyRuleVotes"
+]);
 
 // Release notes shown in Settings > Version History live in the ReleaseNotes
 // Sheet tab (Version/Date/Summary/Visible), not hardcoded here - Will adds
@@ -375,6 +396,9 @@ document.getElementById("shitShowUnreadBanner")?.addEventListener("click", () =>
 
 document.getElementById("notifSettingsBtn")?.addEventListener("click", openNotifSettingsDrawer_);
 document.getElementById("botFabBtn")?.addEventListener("click", openBotDrawer_);
+document.getElementById("espnRetryBtn")?.addEventListener("click", () => {
+  if (state.loggedIn) loadEspnDashboard();
+});
 document.getElementById("sendAnnounceBtn")?.addEventListener("click", sendAnnouncement_);
 
 // Runs any queued OneSignal call once the SDK is ready. Safe to call even
@@ -1117,10 +1141,25 @@ function renderApp() {
   renderClosedPolls_(data.closedPolls || []);
   renderDuesStatus_(data.managers || []);
   populateTeamSelect_();
-  HOME_CARD_IDS.forEach(applyCardCollapseState_);
+  HOME_CARD_IDS.forEach((id) => applyCardCollapseState_(id, { defaultCollapsed: id === "hotSheetCard" }));
   COMMISH_CARD_IDS.forEach((id) => applyCardCollapseState_(id, { defaultCollapsed: false }));
   applyDeskDefaultCollapse_();
-  loadEspnDashboard();
+  maybeRefreshEspnDashboard_();
+}
+
+// renderApp runs on every 25s league-data tick, focus and tab switch; ESPN
+// only needs a re-pull every ESPN_REFRESH_MS. Past weeks being browsed are
+// final, so they are not re-pulled at all once shown.
+function maybeRefreshEspnDashboard_() {
+  const loadedAt = state.espnDashboardLoadedAt ? state.espnDashboardLoadedAt.getTime() : 0;
+  if (!loadedAt) return loadEspnDashboard();
+  if (document.hidden) return;
+  if (state.viewingWeek && state.viewingWeek < state.liveWeek) return;
+  if (Date.now() - loadedAt >= ESPN_REFRESH_MS) loadEspnDashboard();
+}
+
+function setEspnErrorBanner_(show) {
+  document.getElementById("espnErrorBanner")?.classList.toggle("hidden", !show);
 }
 
 function renderCommishNav_(activePoll) {
@@ -1780,17 +1819,39 @@ async function loadEspnDashboard() {
     renderEspnDraftSettingsError(settingsResult.reason || new Error("Settings failed"));
   }
 
-  const liveWeek = Number(espnSettings.currentMatchupPeriod || espnSettings.scoringPeriodId || 1) || 1;
+  // If settings failed, keep the week we already knew instead of falling
+  // back to Week 1 (that showed "Week 1 Edition" + a Week 1 scoreboard).
+  const espnWeek = Number(espnSettings.currentMatchupPeriod || espnSettings.scoringPeriodId) || 0;
+  if (espnWeek) state.liveWeekKnown = true;
+  const liveWeek = espnWeek || (state.liveWeekKnown ? Number(state.liveWeek) : 0);
+  if (!liveWeek) {
+    renderEspnScoreboardError(new Error("Settings failed"));
+    if (standingsResult.status === "fulfilled") {
+      state.espnStandings = standingsResult.value.standings || [];
+      renderEspnStandings(state.espnStandings, 0, state.espnDivisions || []);
+    } else {
+      renderEspnStandingsError(standingsResult.reason);
+    }
+    const hotSheetBody = document.getElementById("hotSheetBody");
+    if (hotSheetBody) hotSheetBody.innerHTML = `<p class="muted">Couldn't load the Hot Sheet - tap Retry above.</p>`;
+    setEspnSyncText("ESPN sync failed");
+    setEspnErrorBanner_(true);
+    state.espnDashboardLoadedAt = new Date();
+    state.espnDashboardLoading = false;
+    return;
+  }
   state.liveWeek = liveWeek;
   state.currentWeek = liveWeek;
-  state.totalWeeks = Number(espnSettings.scheduleSettings?.matchupPeriodCount) || null;
-  // ESPN's matchupPeriodCount is the regular season only (14 for 2B1C);
-  // playoff rounds come after it. regularSeasonMatchupPeriodCount isn't
-  // sent for this league (confirmed via testEspnPlayoffTiers), so fall back.
-  state.regularSeasonWeeks = Number(espnSettings.scheduleSettings?.regularSeasonMatchupPeriodCount) || state.totalWeeks;
-  state.playoffTeamCount = Number(espnSettings.scheduleSettings?.playoffTeamCount) || null;
-  if (state.regularSeasonWeeks && state.playoffTeamCount > 1) {
-    state.totalWeeks = state.regularSeasonWeeks + Math.ceil(Math.log2(state.playoffTeamCount));
+  if (settingsOk) {
+    state.totalWeeks = Number(espnSettings.scheduleSettings?.matchupPeriodCount) || null;
+    // ESPN's matchupPeriodCount is the regular season only (14 for 2B1C);
+    // playoff rounds come after it. regularSeasonMatchupPeriodCount isn't
+    // sent for this league (confirmed via testEspnPlayoffTiers), so fall back.
+    state.regularSeasonWeeks = Number(espnSettings.scheduleSettings?.regularSeasonMatchupPeriodCount) || state.totalWeeks;
+    state.playoffTeamCount = Number(espnSettings.scheduleSettings?.playoffTeamCount) || null;
+    if (state.regularSeasonWeeks && state.playoffTeamCount > 1) {
+      state.totalWeeks = state.regularSeasonWeeks + Math.ceil(Math.log2(state.playoffTeamCount));
+    }
   }
   // If the user has a specific week picked, stay on it; otherwise follow live.
   const week = state.viewingWeek || liveWeek;
@@ -1817,6 +1878,8 @@ async function loadEspnDashboard() {
   }
 
   state.espnDashboardLoadedAt = new Date();
+
+  setEspnErrorBanner_(!(settingsOk && standingsOk && scoreboardOk));
 
   if (settingsOk && standingsOk && scoreboardOk) {
     setEspnSyncText("ESPN synced");
@@ -2433,7 +2496,7 @@ function renderEspnStandingsError() {
 
   const rows = document.getElementById("standingsRows");
   if (rows) {
-    rows.innerHTML = `<div><b>?</b><span>Standings did not load</span><small>Try Refresh data.</small></div>`;
+    rows.innerHTML = `<div><b>?</b><span>Standings did not load</span><small>Tap Retry above.</small></div>`;
   }
 }
 
@@ -2444,7 +2507,7 @@ function renderEspnScoreboardError(error) {
   if (body) {
     body.innerHTML = `
       <p class="big-placeholder">Scoreboard did not load.</p>
-      <p class="muted">ESPN didn't respond - try Refresh data in a bit.</p>
+      <p class="muted">ESPN didn't respond - tap Retry above.</p>
     `;
   }
 }
@@ -2787,18 +2850,25 @@ async function loadHotSheet_(targetWeekOverride) {
   const body = document.getElementById("hotSheetBody");
   if (!body) return;
 
+  // Same week already rendered recently - last week's results don't move,
+  // so skip the re-download (was refetching on every 25s tick).
+  const last = state.hotSheetLoaded;
+  if (last && last.week === targetWeek && Date.now() - last.at < HOT_SHEET_REFRESH_MS) return;
+
   try {
+    const haveStandings = Array.isArray(state.espnStandings) && state.espnStandings.length;
     const [scoreboardResponse, rosterMap, standingsResponse] = await Promise.all([
       api("espnScoreboard", { week: targetWeek }),
       ensureRosterData_(targetWeek),
-      api("espnStandings").catch(() => null)
+      haveStandings ? Promise.resolve({ standings: state.espnStandings }) : api("espnStandings").catch(() => null)
     ]);
 
     const games = getVisibleScoreboardGames_(scoreboardResponse.scoreboard || [], targetWeek);
     const standings = standingsResponse ? standingsResponse.standings || [] : [];
     renderHotSheet_(targetWeek, games, rosterMap, standings);
+    state.hotSheetLoaded = { week: targetWeek, at: Date.now() };
   } catch (err) {
-    body.innerHTML = `<p class="muted">Couldn't load last week's Hot Sheet - try refreshing.</p>`;
+    body.innerHTML = `<p class="muted">Couldn't load last week's Hot Sheet - tap Retry above.</p>`;
   }
 }
 
@@ -2830,6 +2900,13 @@ function renderHotSheet_(week, games, rosterMap, standings) {
   ].filter(Boolean);
 
   body.innerHTML = rows.length ? rows.join("") : `<p class="muted">No callouts for Week ${week} yet.</p>`;
+
+  // One-line teaser shown while the card is collapsed: the first callout.
+  const teaser = document.getElementById("hotSheetTeaser");
+  if (teaser) {
+    const first = (body.firstElementChild?.textContent || "").replace(/\s+/g, " ").trim();
+    teaser.textContent = first ? (first.length > 90 ? first.slice(0, 88).trim() + "…" : first) : "Tap to read last week's damage";
+  }
 }
 
 function renderShitShowPreview_(posts) {
@@ -4575,6 +4652,9 @@ function managerInitials(name) {
 
 function showTab(id) {
   state.currentTab = id;
+  // Oracle button floats over the Shit Show composer's Send button - hide
+  // it there; it's still on every other tab.
+  document.getElementById("botFabBtn")?.classList.toggle("hidden", id === "trash");
 
   document.querySelectorAll(".page").forEach((page) => page.classList.remove("active"));
   document.getElementById(id).classList.add("active");
@@ -4614,9 +4694,17 @@ function startAutoRefresh() {
 }
 
 /**
- * JSONP API helper.
+ * JSONP API helper. Read-only actions get one retry after a network
+ * error/timeout (not after a server "ok:false" answer).
  */
 function api(action, params = {}) {
+  return apiOnce_(action, params).catch((err) => {
+    if (!err || !err.retryable || !RETRYABLE_API_ACTIONS.has(action)) throw err;
+    return new Promise((resolve) => setTimeout(resolve, 1500)).then(() => apiOnce_(action, params));
+  });
+}
+
+function apiOnce_(action, params = {}) {
   return new Promise((resolve, reject) => {
     const callbackName = "__fflApi_" + Date.now() + "_" + Math.random().toString(36).slice(2);
     const script = document.createElement("script");
@@ -4632,7 +4720,9 @@ function api(action, params = {}) {
 
     const timeout = setTimeout(() => {
       cleanup();
-      reject(new Error("API timeout"));
+      const err = new Error("API timeout");
+      err.retryable = true;
+      reject(err);
     }, 20000);
 
     window[callbackName] = (payload) => {
@@ -4648,7 +4738,9 @@ function api(action, params = {}) {
 
     script.onerror = () => {
       cleanup();
-      reject(new Error("Could not reach Apps Script API"));
+      const err = new Error("Could not reach Apps Script API");
+      err.retryable = true;
+      reject(err);
     };
 
     script.src = url.toString();
