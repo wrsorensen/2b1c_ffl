@@ -3427,3 +3427,71 @@ select:focus {
   width: 100%;
   text-align: left;
 }
+
+/* PLAYOFFS (v1.6.32) - scoreboard card becomes the bracket during playoff
+   weeks, plus the Toilet Bowl card. See renderPlayoffScoreboard_ in app.js. */
+.playoff-card{border-color:rgba(216,180,93,.38);background:linear-gradient(150deg,rgba(216,180,93,.13),transparent 46%),linear-gradient(330deg,rgba(43,130,189,.10),transparent 50%),var(--panel)}
+.po-round{display:block;color:var(--muted);font-size:.72rem;font-weight:800;margin-top:3px}
+.live-pill{display:inline-flex;align-items:center;gap:6px;min-height:27px;padding:4px 10px;border-radius:999px;border:1px solid rgba(111,220,140,.35);background:rgba(111,220,140,.09);color:#9be6b0;font-size:.68rem;font-weight:900;white-space:nowrap}
+.live-pill i{width:6px;height:6px;border-radius:50%;background:#6fdc8c;animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.live-pill i{animation:none}}
+
+.po-games{display:grid;gap:10px;margin-top:13px}
+.po-game{border:1px solid var(--border);border-radius:16px;background:rgba(5,11,19,.55);overflow:hidden}
+.po-team{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:54px;padding:8px 12px}
+.po-team+.po-team{border-top:1px solid rgba(255,255,255,.06)}
+.seed{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:var(--text);font-size:.74rem;font-weight:950}
+.po-team.up .seed{background:rgba(216,180,93,.18);border-color:rgba(216,180,93,.5);color:var(--gold-soft)}
+.po-name{min-width:0}
+.po-name b{display:block;overflow:hidden;color:var(--text-strong);font-size:.9rem;font-weight:900;white-space:nowrap;text-overflow:ellipsis}
+.po-name small{display:block;color:var(--muted);font-size:.68rem;font-weight:750}
+.po-score{text-align:right}
+.po-score b{display:block;color:var(--text);font-size:1.15rem;font-weight:950;line-height:1}
+.po-team.up .po-score b{color:var(--gold-soft)}
+.po-score small{display:block;margin-top:3px;color:var(--muted);font-size:.64rem;font-weight:750}
+.po-bar{height:4px;background:rgba(255,255,255,.06);display:flex}
+.po-bar span{background:var(--gold)}
+.po-bar span+span{background:rgba(43,130,189,.7)}
+.po-next{display:flex;align-items:center;gap:8px;padding:9px 12px;border-top:1px solid rgba(255,255,255,.06);color:var(--muted);font-size:.72rem;font-weight:800}
+.po-next strong{color:var(--gold-soft)}
+
+.po-bye{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid var(--border);font-size:.74rem;font-weight:800;color:var(--muted)}
+.po-bye b{color:var(--text-strong)}
+
+.po-toggle{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin-top:12px;border-radius:14px;border:1px solid rgba(216,180,93,.3);background:rgba(216,180,93,.07);color:var(--gold-soft);font:inherit;font-size:.8rem;font-weight:900;cursor:pointer}
+.po-toggle:focus-visible{outline:2px solid rgba(216,180,93,.6);outline-offset:2px}
+
+/* Full bracket: horizontal snap scroller of rounds */
+.bracket{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(170px,60%);gap:10px;margin-top:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
+.br-col{scroll-snap-align:start;display:flex;flex-direction:column;justify-content:space-around;gap:10px}
+.br-col h4{margin:0 0 2px;color:var(--gold-soft);font-size:.66rem;font-weight:950;letter-spacing:.1em;text-transform:uppercase}
+.br-col h4 small{display:block;color:var(--muted);letter-spacing:0;text-transform:none;font-weight:750}
+.br-m{border:1px solid var(--border);border-radius:12px;background:rgba(5,11,19,.6);font-size:.72rem}
+.br-m div{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:6px;align-items:center;padding:7px 9px;min-height:34px}
+.br-m div+div{border-top:1px solid rgba(255,255,255,.06)}
+.br-m em{font-style:normal;color:var(--muted);font-weight:900}
+.br-m span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:800}
+.br-m b{color:var(--muted);font-weight:900}
+.br-m .w span{color:var(--text-strong)}.br-m .w b{color:var(--gold-soft)}
+.br-m .l span{color:var(--muted);text-decoration:line-through;text-decoration-color:rgba(181,77,73,.7)}
+.br-m.live{border-color:rgba(111,220,140,.35)}
+.br-m.tbd span{color:var(--muted);font-style:italic}
+
+/* Toilet bowl */
+.toilet-card{border-color:rgba(181,77,73,.30);background:linear-gradient(150deg,rgba(181,77,73,.12),transparent 50%),var(--panel)}
+.tb-list{display:grid;gap:8px;margin-top:11px}
+.tb-row{display:grid;grid-template-columns:minmax(0,1fr) auto 18px minmax(0,1fr) auto;align-items:center;gap:7px;min-height:44px;padding:4px 10px;border-radius:12px;background:rgba(5,11,19,.45)}
+.tb-row span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:.78rem;font-weight:850}
+.tb-row strong{color:#e3a19e;font-size:.86rem;font-weight:950}
+.tb-row small{color:var(--muted);font-size:.62rem;text-align:center}
+.tb-note{margin:10px 0 0;color:var(--muted);font-size:.72rem;font-weight:750}
+.tb-note b{color:#e3a19e}
+
+.bracket{max-width:100%}
+.dashboard-grid>*{min-width:0}
+.po-sub{display:flex;justify-content:center;margin-top:8px}
+.po-round{display:block;color:var(--muted);font-size:.72rem;font-weight:800;margin-top:3px}
+.po-other-label{margin:14px 0 0;color:var(--muted);font-size:.7rem;font-weight:900;text-transform:uppercase;letter-spacing:.08em}
+.toilet-card h3{font-size:1.05rem}
+.po-next,.po-bye{display:block;line-height:1.45}
