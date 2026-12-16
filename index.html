@@ -58,7 +58,7 @@
         <button class="secondary-btn subtle-btn saved-login-btn hidden" id="clearBtn" type="button">Clear Saved Login</button>
       </div>
 
-      <p id="loginStatus" class="status-line" aria-live="polite">v1.6.31 — Standings redesign</p>
+      <p id="loginStatus" class="status-line" aria-live="polite">v1.6.32 — Playoff bracket</p>
     </section>
   </main>
 
@@ -123,6 +123,16 @@
           </div>
         </article>
 
+        <article class="card toilet-card hidden" id="toiletBowlCard">
+          <div class="card-head">
+            <div>
+              <h3>Toilet Bowl 🚽</h3>
+              <span id="toiletBowlSub" class="po-round">Losers keep losing</span>
+            </div>
+          </div>
+          <div id="toiletBowlList" class="tb-list card-body"></div>
+        </article>
+
         <article class="card standings-card" id="standingsCard">
           <div class="card-head card-head-toggle" data-card-id="standingsCard" role="button" tabindex="0" aria-expanded="true" aria-label="Toggle Standings">
             <div>
@@ -143,7 +153,7 @@
 
       <section class="home-meta" aria-label="App status">
         <span id="espnSyncText">ESPN syncing...</span>
-        <span class="home-version">v1.6.31</span>
+        <span class="home-version">v1.6.32</span>
       </section>
     </section>
 

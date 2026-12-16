@@ -1,5 +1,17 @@
 /*
   2B1C FFL
+  v1.6.32 - Playoff bracket on Home. During playoff weeks the scoreboard
+  card becomes the bracket: winners-bracket games as big tiles with seeds,
+  live score, projection, a projected-share bar and who the winner faces
+  next, plus byes in round 1 and a "View full bracket" button that loads
+  every playoff round on demand (swipe sideways on a phone). Losers'
+  consolation games get their own Toilet Bowl card under it. Everything
+  is driven by ESPN's playoff seeds + each round's results (ESPN sends
+  playoffTierType "NONE" for this league, confirmed live), so no league
+  format is hardcoded; regular-season weeks render exactly as before.
+  Week picker/next arrow now reach the playoff weeks (15-17). Needs ESPN.gs
+  v1.6.9.25 deployed for the seeds - without it the app keeps the normal
+  scoreboard.
   v1.6.31 - Standings redesign for mobile. Old row layout was a single
   nowrap line (rank | name | "{record} - {PF} PF") that squeezed a long
   team name and the stats together - on a phone, names already truncated
@@ -297,6 +309,12 @@ document.getElementById("standingsRows")?.addEventListener("click", handleTeamRo
 document.getElementById("standingsRows")?.addEventListener("keydown", handleTeamRowKeydown_);
 document.getElementById("scoreboardBody")?.addEventListener("click", handleTeamRowClick_);
 document.getElementById("scoreboardBody")?.addEventListener("keydown", handleTeamRowKeydown_);
+document.getElementById("scoreboardBody")?.addEventListener("click", (event) => {
+  const btn = event.target.closest("#bracketToggleBtn");
+  if (btn) toggleFullBracket_(btn);
+});
+document.getElementById("toiletBowlList")?.addEventListener("click", handleTeamRowClick_);
+document.getElementById("toiletBowlList")?.addEventListener("keydown", handleTeamRowKeydown_);
 document.querySelectorAll(".card-head-toggle[data-card-id]").forEach((head) => {
   head.addEventListener("click", () => toggleCardCollapse_(head.dataset.cardId));
   head.addEventListener("keydown", (event) => {
@@ -1766,11 +1784,20 @@ async function loadEspnDashboard() {
   state.liveWeek = liveWeek;
   state.currentWeek = liveWeek;
   state.totalWeeks = Number(espnSettings.scheduleSettings?.matchupPeriodCount) || null;
+  // ESPN's matchupPeriodCount is the regular season only (14 for 2B1C);
+  // playoff rounds come after it. regularSeasonMatchupPeriodCount isn't
+  // sent for this league (confirmed via testEspnPlayoffTiers), so fall back.
+  state.regularSeasonWeeks = Number(espnSettings.scheduleSettings?.regularSeasonMatchupPeriodCount) || state.totalWeeks;
+  state.playoffTeamCount = Number(espnSettings.scheduleSettings?.playoffTeamCount) || null;
+  if (state.regularSeasonWeeks && state.playoffTeamCount > 1) {
+    state.totalWeeks = state.regularSeasonWeeks + Math.ceil(Math.log2(state.playoffTeamCount));
+  }
   // If the user has a specific week picked, stay on it; otherwise follow live.
   const week = state.viewingWeek || liveWeek;
 
   const standingsOk = standingsResult.status === "fulfilled";
   if (standingsOk) {
+    state.espnStandings = standingsResult.value.standings || [];
     renderEspnStandings(standingsResult.value.standings || [], week, state.espnDivisions || []);
   } else {
     renderEspnStandingsError(standingsResult.reason || new Error("Standings failed"));
@@ -1811,7 +1838,8 @@ async function loadEspnDashboard() {
 async function loadWeekScoreboard_(week) {
   try {
     const scoreboardResponse = await api("espnScoreboard", { week });
-    const games = getVisibleScoreboardGames_(scoreboardResponse.scoreboard || [], week);
+    let games = getVisibleScoreboardGames_(scoreboardResponse.scoreboard || [], week);
+    if (isPlayoffWeekNumber_(week)) games = await tagPlayoffGames_(week, games);
     renderEspnScoreboard(games, week);
     return true;
   } catch (scoreboardError) {
@@ -2040,6 +2068,7 @@ function renderEspnScoreboard(games, week) {
   if (!body) return;
 
   if (!games.length) {
+    hidePlayoffViews_();
     setScoreboardWeekStatus_(week);
     if (titleEl) titleEl.textContent = scoreboardHeaderLabel_(week, false);
     if (card) card.classList.remove("scoreboard-card-projected");
@@ -2057,6 +2086,11 @@ function renderEspnScoreboard(games, week) {
   // of real/projected rows, so both revert to normal - the per-row tint
   // still tells you which individual games are which.
   const allProjected = games.every(isGameProjected_);
+  if (isPlayoffWeek_(games)) {
+    renderPlayoffScoreboard_(games, week, allProjected);
+    return;
+  }
+  hidePlayoffViews_();
   if (titleEl) titleEl.textContent = scoreboardHeaderLabel_(week, allProjected);
   if (card) card.classList.toggle("scoreboard-card-projected", allProjected);
 
@@ -2065,6 +2099,310 @@ function renderEspnScoreboard(games, week) {
       ${games.map(renderScoreboardGame).join("")}
     </div>
   `;
+}
+
+// ===== PLAYOFFS (v1.6.32) =====
+// During playoff weeks the scoreboard card swaps to a bracket view and a
+// separate Toilet Bowl card shows the consolation ladder (seeds below the
+// playoff line). ESPN sends playoffTierType = "NONE" on every game for this
+// league (confirmed live), so games are sorted here instead, from ESPN's
+// playoff seeds (ESPN.gs v1.6.9.25) and each round's results: round 1 is
+// every seed inside playoffTeamCount, later rounds are the previous round's
+// winners + byes. A bye comes from ESPN as a game with one empty side.
+// Without seeds (old ESPN.gs) nothing is tagged and the normal scoreboard
+// renders exactly as before.
+const PLAYOFF_TIER_WINNERS = "WINNERS_BRACKET";
+const PLAYOFF_TIER_LOSERS = "LOSERS_CONSOLATION_LADDER";
+
+function isPlayoffWeek_(games) {
+  return games.some((game) => game.playoffTierType === PLAYOFF_TIER_WINNERS);
+}
+
+function isPlayoffWeekNumber_(week) {
+  const regular = Number(state.regularSeasonWeeks) || 0;
+  return Boolean(regular && Number(state.playoffTeamCount) && week > regular);
+}
+
+// Past playoff weeks are final, so they're cached for the session.
+async function getPlayoffWeekGames_(week) {
+  state.playoffWeekCache = state.playoffWeekCache || {};
+  if (state.playoffWeekCache[week]) return state.playoffWeekCache[week];
+  const res = await api("espnScoreboard", { week });
+  const games = (res.scoreboard || []).filter((g) => Number(g.matchupPeriodId) === week);
+  if (week < state.liveWeek) state.playoffWeekCache[week] = games;
+  return games;
+}
+
+async function tagPlayoffGames_(week, games) {
+  try {
+    const regular = Number(state.regularSeasonWeeks);
+    const byWeek = {};
+    for (let w = regular + 1; w < week; w++) byWeek[w] = await getPlayoffWeekGames_(w);
+    byWeek[week] = games;
+    return classifyPlayoffWeeks_(byWeek)[week] || games;
+  } catch (err) {
+    return games;
+  }
+}
+
+// Walks the playoff weeks in order and returns copies of each week's games
+// tagged with playoffTierType + isBye.
+function classifyPlayoffWeeks_(byWeek) {
+  const teamCount = Number(state.playoffTeamCount) || 0;
+  const weeks = Object.keys(byWeek).map(Number).sort((x, y) => x - y);
+  const out = {};
+  let alive = null;
+  const hasTeam = (g, side) => g[`${side}TeamId`] != null && g[`${side}TeamId`] !== "";
+  weeks.forEach((w) => {
+    const games = byWeek[w] || [];
+    if (!alive) {
+      alive = new Set();
+      games.forEach((g) => ["away", "home"].forEach((side) => {
+        const seed = Number(g[`${side}Seed`]);
+        if (hasTeam(g, side) && seed && seed <= teamCount) alive.add(String(g[`${side}TeamId`]));
+      }));
+    }
+    const nextAlive = new Set();
+    out[w] = games.map((g) => {
+      const tagged = { ...g, isBye: false };
+      const aIn = hasTeam(g, "away") && alive.has(String(g.awayTeamId));
+      const hIn = hasTeam(g, "home") && alive.has(String(g.homeTeamId));
+      if ((aIn && !hasTeam(g, "home")) || (hIn && !hasTeam(g, "away"))) {
+        tagged.playoffTierType = PLAYOFF_TIER_WINNERS;
+        tagged.isBye = true;
+        nextAlive.add(String(aIn ? g.awayTeamId : g.homeTeamId));
+      } else if (aIn && hIn) {
+        tagged.playoffTierType = PLAYOFF_TIER_WINNERS;
+        if (g.winner === "AWAY") nextAlive.add(String(g.awayTeamId));
+        if (g.winner === "HOME") nextAlive.add(String(g.homeTeamId));
+      } else if (Number(g.awaySeed) > teamCount && Number(g.homeSeed) > teamCount) {
+        tagged.playoffTierType = PLAYOFF_TIER_LOSERS;
+      } else if (tagged.playoffTierType === PLAYOFF_TIER_WINNERS || tagged.playoffTierType === PLAYOFF_TIER_LOSERS) {
+        tagged.playoffTierType = "NONE";
+      }
+      return tagged;
+    });
+    alive = nextAlive;
+  });
+  return out;
+}
+
+function byeTeam_(game) {
+  const side = game.awayTeamId != null && game.awayTeamId !== "" ? "away" : "home";
+  return { teamId: game[`${side}TeamId`], teamName: game[`${side}TeamName`] || "", playoffSeed: Number(game[`${side}Seed`]) || 0 };
+}
+
+// Round 1 = first week after the regular season. Total rounds come from
+// ESPN's playoffTeamCount (6 teams -> 3 rounds, 4 -> 2, 8 -> 3).
+function playoffRoundInfo_(week) {
+  const regular = Number(state.regularSeasonWeeks) || 0;
+  const teamCount = Number(state.playoffTeamCount) || 0;
+  const round = regular ? week - regular : 0;
+  const totalRounds = teamCount > 1 ? Math.ceil(Math.log2(teamCount)) : 0;
+  let name = "Playoffs";
+  if (round > 0 && totalRounds) {
+    const fromEnd = totalRounds - round;
+    if (fromEnd <= 0) name = "Championship";
+    else if (fromEnd === 1) name = "Semifinals";
+    else if (fromEnd === 2) name = "Quarterfinals";
+    else name = `Playoffs Round ${round}`;
+  }
+  return { round, totalRounds, name, isFinal: totalRounds > 0 && round >= totalRounds };
+}
+
+function playoffRoundName_(week) {
+  return playoffRoundInfo_(week).name;
+}
+
+function gameSideValue_(game, side) {
+  const projected = isGameProjected_(game);
+  return Number((projected ? game[`${side}Projected`] : game[`${side}Score`]) || 0);
+}
+
+function renderPlayoffTeamRow_(game, side, leading) {
+  const id = game[`${side}TeamId`];
+  const name = game[`${side}TeamName`] || "TBD";
+  const seed = game[`${side}Seed`];
+  const projected = isGameProjected_(game);
+  const score = projected ? game[`${side}Projected`] : game[`${side}Score`];
+  const proj = game[`${side}Projected`];
+  return `
+    <div class="po-team${leading ? " up" : ""}">
+      <span class="seed">${seed ? escapeHtml(String(seed)) : "–"}</span>
+      <span class="po-name"><b class="team-name-clickable" data-team-id="${escapeHtml(String(id || ""))}" data-team-name="${escapeHtml(name)}" role="button" tabindex="0">${escapeHtml(name)}</b></span>
+      <span class="po-score"><b>${formatScore_(score)}</b>${!projected && proj != null ? `<small>Proj ${formatScore_(proj)}</small>` : projected ? "<small>Projected</small>" : ""}</span>
+    </div>`;
+}
+
+function renderPlayoffGame_(game, nextLabel) {
+  const away = gameSideValue_(game, "away");
+  const home = gameSideValue_(game, "home");
+  const awayProj = Number(game.awayProjected || 0);
+  const homeProj = Number(game.homeProjected || 0);
+  const share = awayProj + homeProj > 0 ? Math.round((awayProj / (awayProj + homeProj)) * 100) : 50;
+  return `
+    <div class="po-game">
+      ${renderPlayoffTeamRow_(game, "away", away > home)}
+      ${renderPlayoffTeamRow_(game, "home", home > away)}
+      <div class="po-bar" aria-hidden="true"><span style="width:${share}%"></span><span style="width:${100 - share}%"></span></div>
+      ${nextLabel ? `<div class="po-next">${nextLabel}</div>` : ""}
+    </div>`;
+}
+
+function renderPlayoffScoreboard_(games, week, allProjected) {
+  const card = document.getElementById("scoreboardCard");
+  const body = document.getElementById("scoreboardBody");
+  const titleEl = document.getElementById("scoreboardCardTitle");
+  const info = playoffRoundInfo_(week);
+
+  if (card) {
+    card.classList.remove("scoreboard-card-projected");
+    card.classList.add("playoff-card");
+  }
+  if (titleEl) titleEl.textContent = `${info.name} — Week ${week}`;
+
+  const winners = games.filter((g) => g.playoffTierType === PLAYOFF_TIER_WINNERS && !g.isBye);
+  const byes = games.filter((g) => g.playoffTierType === PLAYOFF_TIER_WINNERS && g.isBye).map(byeTeam_);
+  const losers = games.filter((g) => g.playoffTierType === PLAYOFF_TIER_LOSERS);
+  const others = games.filter((g) => g.playoffTierType !== PLAYOFF_TIER_WINNERS && g.playoffTierType !== PLAYOFF_TIER_LOSERS);
+
+  // "Winner faces..." - with exactly two games feeding the final, each
+  // winner's next opponent is the other game's winner. Otherwise just name
+  // the next round; ESPN doesn't publish future pairings ahead of time.
+  const nextRoundName = info.isFinal ? "" : playoffRoundName_(week + 1);
+  // Round 1 with byes (ESPN's standard bracket): the top bye seed plays
+  // the winner of the game holding the lowest top seed, e.g. 6 teams:
+  // #1 gets the 4/5 winner, #2 gets the 3/6 winner.
+  const byeFor = new Map();
+  if (byes.length && byes.length === winners.length) {
+    const topSeed = (g) => Math.min(Number(g.awaySeed) || 99, Number(g.homeSeed) || 99);
+    const sortedGames = winners.slice().sort((x, y) => topSeed(y) - topSeed(x));
+    const sortedByes = byes.slice().sort((x, y) => x.playoffSeed - y.playoffSeed);
+    sortedGames.forEach((g, idx) => byeFor.set(g, sortedByes[idx]));
+  }
+  const nextLabel = (game, i) => {
+    const bye = byeFor.get(game);
+    if (bye) return `Winner faces <strong>#${escapeHtml(String(bye.playoffSeed))} ${escapeHtml(bye.teamName || "")}</strong> · Week ${week + 1}`;
+    if (info.isFinal) return "Winner takes the ship 🏆";
+    if (winners.length === 2 && nextRoundName === "Championship") {
+      const other = winners[1 - i];
+      return `Winner faces <strong>${escapeHtml(other.awayTeamName || "TBD")} / ${escapeHtml(other.homeTeamName || "TBD")}</strong> for the ship`;
+    }
+    return nextRoundName ? `Winner → <strong>${escapeHtml(nextRoundName)} · Week ${week + 1}</strong>` : "";
+  };
+
+  const isLive = week === state.liveWeek && !allProjected;
+  const pill = allProjected
+    ? `<span class="status-chip">Projected</span>`
+    : isLive ? `<span class="live-pill"><i></i>Live</span>` : `<span class="status-chip neutral">Final</span>`;
+
+  body.innerHTML = `
+    <div class="po-sub">${pill}</div>
+    <div class="po-games">${winners.map((g, i) => renderPlayoffGame_(g, nextLabel(g, i))).join("")}</div>
+    ${byes.length ? `<div class="po-bye">Bye: ${byes.map((t) => `<b>#${escapeHtml(String(t.playoffSeed))} ${escapeHtml(t.teamName || "")}</b>`).join(", ")}</div>` : ""}
+    ${others.length ? `<p class="po-other-label">Other games</p><div class="scoreboard-list">${others.map(renderScoreboardGame).join("")}</div>` : ""}
+    <button type="button" class="po-toggle" id="bracketToggleBtn" aria-expanded="false">View full bracket ›</button>
+    <div class="bracket hidden" id="bracketGrid"></div>
+  `;
+
+  renderToiletBowl_(losers, week);
+
+  // The 25s auto-refresh rebuilds this card; keep the bracket open if it was.
+  if (state.bracketOpen) {
+    const btn = document.getElementById("bracketToggleBtn");
+    if (btn) toggleFullBracket_(btn);
+  }
+}
+
+function hidePlayoffViews_() {
+  document.getElementById("scoreboardCard")?.classList.remove("playoff-card");
+  document.getElementById("toiletBowlCard")?.classList.add("hidden");
+}
+
+function renderToiletBowl_(games, week) {
+  const card = document.getElementById("toiletBowlCard");
+  const list = document.getElementById("toiletBowlList");
+  const sub = document.getElementById("toiletBowlSub");
+  if (!card || !list) return;
+  if (!games.length) {
+    card.classList.add("hidden");
+    return;
+  }
+  card.classList.remove("hidden");
+  if (sub) sub.textContent = `Week ${week} · Losers keep losing`;
+  list.innerHTML = games.map((game) => `
+    <div class="tb-row">
+      <span class="team-name-clickable" data-team-id="${escapeHtml(String(game.awayTeamId || ""))}" data-team-name="${escapeHtml(game.awayTeamName || "TBD")}" role="button" tabindex="0">${escapeHtml(game.awayTeamName || "TBD")}</span>
+      <strong>${formatScore_(gameSideValue_(game, "away"))}</strong>
+      <small>vs</small>
+      <span class="team-name-clickable" data-team-id="${escapeHtml(String(game.homeTeamId || ""))}" data-team-name="${escapeHtml(game.homeTeamName || "TBD")}" role="button" tabindex="0">${escapeHtml(game.homeTeamName || "TBD")}</span>
+      <strong>${formatScore_(gameSideValue_(game, "home"))}</strong>
+    </div>`).join("");
+}
+
+// Full bracket: loads every playoff week's scoreboard on first open (one
+// call per round, only when someone taps the button).
+async function toggleFullBracket_(btn) {
+  const grid = document.getElementById("bracketGrid");
+  if (!grid) return;
+  const opening = grid.classList.contains("hidden");
+  grid.classList.toggle("hidden", !opening);
+  btn.setAttribute("aria-expanded", String(opening));
+  btn.textContent = opening ? "Hide full bracket ‹" : "View full bracket ›";
+  state.bracketOpen = opening;
+  if (!opening || grid.dataset.loaded === "1") return;
+
+  grid.innerHTML = `<p class="muted">Loading bracket...</p>`;
+  const regular = Number(state.regularSeasonWeeks) || 0;
+  const total = Number(state.totalWeeks) || 0;
+  if (!regular || !total || total <= regular || !Number(state.playoffTeamCount)) {
+    grid.innerHTML = `<p class="muted">Bracket unavailable - ESPN schedule settings missing.</p>`;
+    return;
+  }
+  const weeks = [];
+  for (let w = regular + 1; w <= total; w++) weeks.push(w);
+
+  const results = await Promise.allSettled(weeks.map((w) => getPlayoffWeekGames_(w)));
+  const byWeek = {};
+  weeks.forEach((w, idx) => { byWeek[w] = results[idx].status === "fulfilled" ? results[idx].value : []; });
+  const tagged = classifyPlayoffWeeks_(byWeek);
+  let prevCount = 0;
+  const columns = weeks.map((w, idx) => {
+    const games = (tagged[w] || []).filter((g) => g.playoffTierType === PLAYOFF_TIER_WINNERS && !g.isBye);
+    const byeGames = (tagged[w] || []).filter((g) => g.playoffTierType === PLAYOFF_TIER_WINNERS && g.isBye);
+    const status = w < state.liveWeek ? "Final" : w === state.liveWeek ? "This week" : "Upcoming";
+    let html;
+    if (games.length) {
+      html = games.map((g) => renderBracketMatch_(g, w)).join("");
+      prevCount = games.length;
+      // Byes get their own box so the next round's TBD slots add up.
+      html = byeGames.map((g) => {
+        const t = byeTeam_(g);
+        return `<div class="br-m"><div class="w"><em>${t.playoffSeed ? escapeHtml(String(t.playoffSeed)) : ""}</em><span>${escapeHtml(t.teamName)}</span><b>BYE</b></div></div>`;
+      }).join("") + html;
+      prevCount += byeGames.length;
+    } else {
+      const slots = Math.max(1, Math.floor(prevCount / 2));
+      html = Array.from({ length: slots }, () => `<div class="br-m tbd"><div><em></em><span>TBD</span><b>–</b></div><div><em></em><span>TBD</span><b>–</b></div></div>`).join("");
+      prevCount = slots;
+    }
+    return `<div class="br-col"><h4>${escapeHtml(playoffRoundName_(w))}<small>Week ${w} · ${status}</small></h4>${html}</div>`;
+  });
+  grid.innerHTML = columns.join("");
+  grid.dataset.loaded = "1";
+}
+
+function renderBracketMatch_(game, week) {
+  const decided = game.winner === "HOME" || game.winner === "AWAY";
+  const live = week === state.liveWeek && !decided;
+  const row = (side) => {
+    const name = game[`${side}TeamName`] || "TBD";
+    const seed = game[`${side}Seed`];
+    const won = decided && game.winner === side.toUpperCase();
+    const lost = decided && !won;
+    return `<div class="${won ? "w" : lost ? "l" : ""}"><em>${seed ? escapeHtml(String(seed)) : ""}</em><span>${escapeHtml(name)}</span><b>${formatScore_(gameSideValue_(game, side))}</b></div>`;
+  };
+  return `<div class="br-m${live ? " live" : ""}">${row("away")}${row("home")}</div>`;
 }
 
 function renderScoreboardGame(game) {
@@ -2552,7 +2890,9 @@ function setEspnSyncText(text) {
 function getVisibleScoreboardGames_(scoreboard, week) {
   const games = Array.isArray(scoreboard) ? scoreboard : [];
   const currentWeekGames = games.filter((game) => Number(game.matchupPeriodId) === week);
-  return (currentWeekGames.length ? currentWeekGames : games).slice(0, 6);
+  // 12 teams = 6 games, but playoff weeks also carry bye "games" (7 in
+  // round 1), so the cap has to allow more than 6.
+  return (currentWeekGames.length ? currentWeekGames : games).slice(0, 12);
 }
 
 function formatRecord_(team) {
