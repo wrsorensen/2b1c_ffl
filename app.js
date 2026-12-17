@@ -1,5 +1,10 @@
 /*
   2B1C FFL
+  v1.8.2 - Hall of Fame consistency: every season (reigning champ too)
+  is year on the left, throne + owners on the right, first loser and
+  last place listed under. Final standings popup restyled to match
+  (big outlined year, thrones for 1st/2nd, red Last tag). styles.css and
+  app.js now load with a version tag so phones pick up new releases.
   v1.8.1 - Hall of Fame tightened: smaller year numbers, trophies, ribbon
   and spacing so each season takes about half the height. Bottom tab
   renamed Champs -> HOF. Hero shows the big year too; year sits beside
@@ -3713,20 +3718,22 @@ function seasonBannerHtml_(champ, history, isHero) {
     return `
       <article class="hof-season hof-pending${hasAwards ? " has-ribbon" : ""}">
         ${ribbon}
-        <h3 class="hof-year" aria-label="${escapeHtml(year)} season">${escapeHtml(year)}</h3>
-        <p class="hof-wait">Champion not crowned yet.</p>
+        <div class="hof-top">
+          <h3 class="hof-year" aria-label="${escapeHtml(year)} season">${escapeHtml(year)}</h3>
+          <p class="hof-wait">Champion not crowned yet.<br><span>Fills in from ESPN once the final is decided.</span></p>
+        </div>
       </article>`;
   }
 
   return `
     <article class="hof-season${isHero ? " hof-hero" : ""}${hasAwards ? " has-ribbon" : ""}">
       ${ribbon}
-      ${isHero ? `<span class="hof-kicker">Reigning champion</span>` : ""}
       <div class="hof-top">
         <h3 class="hof-year" aria-label="${escapeHtml(year)} season">${escapeHtml(year)}</h3>
         <div class="hof-champ">
           <img class="hof-cup" src="assets/awards/championship-trophy.svg" alt="Championship trophy">
           <div>
+            ${isHero ? `<span class="hof-kicker">Reigning champion</span>` : ""}
             <strong>${escapeHtml(champTeam)}</strong>
             <small>${escapeHtml(champ.championManager || "")}</small>
             ${fromEspn}
@@ -3928,13 +3935,13 @@ function openSeasonStandings(season) {
     <section class="modal-card" role="dialog" aria-modal="true" aria-label="${escapeHtml(season)} final standings">
       <div class="modal-head">
         <div>
-          <span class="mini-label">Final Standings</span>
-          <h3>${escapeHtml(season)}</h3>
+          <span class="mini-label">Final standings</span>
+          <h3 class="hof-year hof-modal-year">${escapeHtml(season)}</h3>
         </div>
         <button class="ghost-btn modal-close" type="button">Close</button>
       </div>
       <div class="modal-body">
-        ${rows.length ? rows.map(renderStandingRow).join("") : `<p class="muted">No standings rows loaded for ${escapeHtml(season)}.</p>`}
+        ${rows.length ? rows.map((row, i) => renderStandingRow(row, i === rows.length - 1)).join("") : `<p class="muted">No standings rows loaded for ${escapeHtml(season)}.</p>`}
       </div>
     </section>
   `;
@@ -4161,16 +4168,28 @@ function renderTeamContacts_(teamName) {
     .join("");
 }
 
-function renderStandingRow(row) {
-  const managerLine = row.coManager
-    ? `${row.manager} / ${row.coManager}`
-    : row.manager;
+// v1.8.2 - Hall of Fame look: champ/runner-up get their thrones, last
+// place gets the red tag, everyone else a plain rank number.
+function renderStandingRow(row, isLast = false) {
+  const managerLine = row.coManager ? `${row.manager} / ${row.coManager}` : row.manager;
+  const rank = Number(row.finalRank) || 0;
+  let badge = `<span class="hof-rank">${escapeHtml(row.finalRank || "")}</span>`;
+  if (rank === 1) badge = `<img class="hof-rank-cup" src="assets/awards/championship-trophy.svg" alt="Champion">`;
+  else if (rank === 2) badge = `<img class="hof-rank-cup" src="assets/awards/runner-up-trophy.svg" alt="Runner-up">`;
+  else if (isLast) badge = `<span class="hof-rank hof-rank-last">Last</span>`;
+  const cls = rank === 1 ? " is-champ" : rank === 2 ? " is-ru" : isLast ? " is-last" : "";
 
   return `
-    <div class="modal-standing-row">
-      <strong>#${escapeHtml(row.finalRank || "")} ${escapeHtml(row.teamName || "Team")}</strong>
-      <span>Manager: ${escapeHtml(managerLine || "TBD")}</span>
-      <small>${escapeHtml(row.record || "")}${row.playoffFinish ? ` · ${escapeHtml(row.playoffFinish)}` : ""}</small>
+    <div class="modal-standing-row hof-st-row${cls}">
+      ${badge}
+      <div class="hof-st-main">
+        <strong>${escapeHtml(row.teamName || "Team")}</strong>
+        <span>${escapeHtml(managerLine || "")}</span>
+      </div>
+      <div class="hof-st-meta">
+        <b>${escapeHtml(row.record || "")}</b>
+        ${row.playoffFinish ? `<small>${escapeHtml(row.playoffFinish)}</small>` : ""}
+      </div>
     </div>
   `;
 }
