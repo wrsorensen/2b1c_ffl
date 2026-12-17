@@ -3565,190 +3565,255 @@ select:focus {
   letter-spacing: -.02em;
 }
 
-/* v1.7.0 - Champs + Awards: thrones, last place shame, participation ribbon */
+/* v1.8.0 - Hall of Fame: hero champ, season banners, hanging ribbon, award wall */
 :root {
   --purple: #6b5a92;
   --ribbon-print: #e2c57a;
 }
 
-.aw-season {
+.hof-head h2 {
+  margin: 4px 4px 12px;
+  color: var(--gold);
+  font-family: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
+  font-size: 2rem;
+  font-weight: 400;
+  letter-spacing: .01em;
+}
+
+.hof-wall {
   display: grid;
-  gap: 8px;
-  cursor: default;
+  gap: 22px;
 }
 
-.aw-standings-btn {
+.hof-season {
+  position: relative;
   display: grid;
-  gap: 8px;
-  width: 100%;
-  border: 0;
-  padding: 0;
-  color: inherit;
-  background: none;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
+  gap: 10px;
+  border-top: 2px solid rgba(216,180,93,.35);
+  padding: 4px 4px 2px;
 }
 
-.aw-standings-btn .champ-year { justify-self: start; margin-bottom: 0; }
+.hof-season.has-ribbon { padding-right: 78px; }
 
-.aw-lbl {
-  display: block;
-  color: var(--muted);
-  font-size: .78rem;
+.hof-year {
+  margin: 0;
+  color: transparent;
+  font-family: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
+  font-size: 3.6rem;
+  font-weight: 400;
+  line-height: .95;
+  letter-spacing: .02em;
+  -webkit-text-stroke: 1.5px var(--gold);
 }
 
-.aw-champ,
-.aw-ru {
+/* Reigning champion - the only full-gold card on the tab */
+.hof-hero {
+  gap: 12px;
+  border: 1px solid rgba(216,180,93,.55);
+  border-radius: 22px;
+  padding: 18px 16px 16px;
+  background:
+    radial-gradient(circle at 20% 0%, rgba(239,217,143,.28), transparent 55%),
+    linear-gradient(150deg, rgba(216,180,93,.22), rgba(216,180,93,.05) 60%, rgba(7,17,30,.6));
+  box-shadow: 0 18px 44px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,253,247,.12);
+}
+
+.hof-hero.has-ribbon { padding-right: 90px; }
+
+.hof-kicker {
+  color: var(--gold-soft);
+  font-size: .8rem;
+  font-weight: 800;
+}
+
+.hof-champ {
   display: flex;
   align-items: center;
-  gap: 10px;
-  border-radius: 13px;
-  padding: 8px 12px 8px 6px;
+  gap: 12px;
 }
 
-.aw-champ {
-  border: 1px solid rgba(216,180,93,.45);
-  background: linear-gradient(135deg, rgba(239,217,143,.22), rgba(216,180,93,.08));
-}
+.hof-cup { width: 46px; height: 61px; flex: none; }
+.hof-hero .hof-cup { width: 96px; height: 128px; filter: drop-shadow(0 0 18px rgba(216,180,93,.4)); }
 
-.aw-ru {
-  border: 1px solid var(--border);
-  background: rgba(255,255,255,.05);
-}
+.hof-lbl { display: block; color: var(--muted); font-size: .78rem; }
 
-.aw-cup { width: 52px; height: 69px; flex: none; }
-.aw-scup { width: 40px; height: 47px; flex: none; margin-left: 4px; }
-
-.aw-champ strong {
+.hof-champ strong {
   display: block;
   color: var(--gold);
   font-family: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
-  font-size: 1.4rem;
+  font-size: 1.6rem;
   font-weight: 400;
-  line-height: 1.1;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
 }
 
-.aw-ru strong {
-  display: block;
-  color: var(--text-strong);
-  font-size: 1.02rem;
-}
+.hof-hero .hof-champ strong { color: var(--text-strong); font-size: 2.1rem; }
 
-.aw-champ small,
-.aw-ru small {
-  display: block;
+.hof-champ small { display: block; margin-top: 2px; color: var(--muted); font-size: .85rem; }
+.hof-hero .hof-champ small { color: var(--gold-soft); }
+
+.hof-src {
+  display: inline-block;
+  margin-top: 6px;
+  border-radius: 999px;
+  padding: 2px 8px;
   color: var(--muted);
-  font-size: .8rem;
+  background: rgba(255,255,255,.07);
+  font-size: .72rem;
 }
 
-.aw-shame {
-  display: block;
-  border: 1px dashed rgba(181,77,73,.5);
-  border-radius: 11px;
-  padding: 7px 10px;
-  color: #e8a6a6;
-  background: rgba(181,77,73,.12);
-  font-size: .82rem;
-}
-
-.aw-shame .aw-lbl { color: #e3a19e; }
-.aw-shame b { color: #ffd7d5; }
-
-.aw-none {
-  margin: 0;
-  color: var(--muted);
-  font-size: .8rem;
-  text-align: center;
-}
-
-/* Satin participation ribbon - swallowtail ends, gold "print" */
-.aw-ribbon {
-  position: relative;
+.hof-line {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
-  width: 100%;
-  min-height: 54px;
+  gap: 8px;
+  margin: 0;
+  color: var(--text);
+  font-size: .9rem;
+  line-height: 1.3;
+}
+
+.hof-line i { color: var(--muted); font-style: normal; }
+.hof-ru img { width: 22px; height: 26px; flex: none; }
+.hof-ru b { color: #dbe3ee; }
+
+.hof-last { color: #e8a6a6; }
+.hof-last b { color: #ffd7d5; }
+.hof-last-tag {
+  flex: none;
+  border-radius: 6px;
+  padding: 2px 6px;
+  color: #ffd7d5;
+  background: rgba(181,77,73,.35);
+  font-size: .68rem;
+  font-weight: 900;
+}
+
+.hof-standings {
+  justify-self: start;
+  min-height: 44px;
   border: 0;
-  padding: 6px 26px;
-  color: var(--ribbon-print);
-  background:
-    linear-gradient(180deg, rgba(255,255,255,.16), transparent 30%, transparent 70%, rgba(0,0,0,.22)),
-    repeating-linear-gradient(115deg, rgba(255,255,255,.05) 0 2px, transparent 2px 5px),
-    var(--purple);
-  clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 50%, 100% 100%, 0 100%, 14px 50%);
+  padding: 0 2px;
+  color: var(--gold);
+  background: none;
+  font: inherit;
+  font-size: .88rem;
+  font-weight: 800;
   cursor: pointer;
 }
 
-.aw-ribbon::before {
+.hof-standings:focus-visible,
+.hof-ribbon:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+
+.hof-wait { margin: 0; color: var(--muted); font-size: .9rem; }
+.hof-pending { min-height: 132px; align-content: start; }
+
+/* Hanging satin participation ribbon, pinned to the banner's top-right */
+.hof-ribbon {
+  position: absolute;
+  top: -2px;
+  right: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 64px;
+  height: 126px;
+  border: 0;
+  padding: 8px 4px 26px;
+  color: var(--ribbon-print);
+  background:
+    linear-gradient(90deg, rgba(0,0,0,.22), transparent 25%, rgba(255,255,255,.12) 50%, transparent 75%, rgba(0,0,0,.22)),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.04) 0 2px, transparent 2px 4px),
+    var(--purple);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 84%, 0 100%);
+  filter: drop-shadow(0 6px 10px rgba(0,0,0,.4));
+  cursor: pointer;
+}
+
+.hof-ribbon::before {
   content: "";
   position: absolute;
-  inset: 4px 18px;
-  border-top: 1px dashed rgba(226,197,122,.55);
-  border-bottom: 1px dashed rgba(226,197,122,.55);
+  inset: 3px 4px 20px;
+  border-left: 1px dashed rgba(226,197,122,.5);
+  border-right: 1px dashed rgba(226,197,122,.5);
   pointer-events: none;
 }
 
-.aw-satin {
+.hof-ribbon-sheen {
   position: absolute;
   inset: 0;
-  background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.13) 45%, transparent 60%);
+  background: linear-gradient(170deg, transparent 35%, rgba(255,255,255,.12) 48%, transparent 62%);
   pointer-events: none;
 }
 
-.aw-ribbon:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
-
-.aw-pt {
+.hof-ribbon-yr {
   font-family: Georgia, Cambria, "Times New Roman", serif;
-  font-size: .95rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.hof-ribbon-mini { width: 26px; height: 35px; }
+
+.hof-ribbon-txt {
+  font-family: Georgia, Cambria, "Times New Roman", serif;
+  font-size: .5rem;
   font-weight: 700;
   font-variant: small-caps;
-  letter-spacing: .04em;
-  line-height: 1.1;
-  text-shadow: 0 1px 0 rgba(0,0,0,.35);
+  letter-spacing: .03em;
+  line-height: 1.15;
+  text-align: center;
 }
 
-.aw-laurel { width: 16px; height: 22px; flex: none; }
-.aw-laurel.flip { transform: scaleX(-1); }
-.aw-mini { width: 22px; height: 30px; flex: none; margin-right: 4px; }
+.hof-hero .hof-ribbon { top: -1px; right: 12px; width: 70px; height: 138px; }
 
-.aw-ribbon.aw-head {
-  flex: 1;
-  padding: 6px 18px;
-  cursor: default;
-}
+/* Award wall */
+.hof-sub { margin: 0 0 12px; font-size: .82rem; }
 
-.aw-ribbon.aw-head .aw-pt { font-size: .82rem; white-space: nowrap; }
-.aw-ribbon.aw-head .aw-laurel { display: none; }
-
-.aw-sub { margin: 10px 14px 0; font-size: .8rem; }
-
-.aw-list {
+.hof-award-grid {
   display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
 
-.aw-list li {
+.hof-award {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  border: 1px solid rgba(216,180,93,.25);
+  border-radius: 16px;
+  padding: 12px 8px;
+  background: linear-gradient(160deg, rgba(216,180,93,.08), rgba(255,255,255,.03));
+  text-align: center;
+}
+
+.hof-award img { width: 64px; height: 77px; }
+.hof-award strong { color: var(--text-strong); font-size: .92rem; }
+.hof-award small { color: var(--muted); font-size: .74rem; line-height: 1.25; }
+.hof-winner {
+  margin-top: 4px;
+  color: var(--gold);
+  font-family: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
+  font-size: 1.1rem;
+  font-weight: 400;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.hof-award em { color: var(--muted); font-size: .74rem; font-style: normal; line-height: 1.25; }
+.hof-award em.hof-off { margin-top: 4px; }
+
+.hof-locked {
   display: flex;
   align-items: center;
   gap: 10px;
-  border: 1px solid var(--border);
+  margin-top: 12px;
+  border: 1px dashed var(--border);
   border-radius: 14px;
-  padding: 8px 10px;
-  background: rgba(255,255,255,.045);
+  padding: 10px;
+  opacity: .7;
 }
 
-.aw-list li img { width: 50px; height: 60px; flex: none; }
-.aw-list strong { display: block; color: var(--text-strong); font-size: .95rem; }
-.aw-list small { display: block; color: var(--muted); font-size: .8rem; line-height: 1.3; }
-.aw-list em { display: block; margin-top: 3px; color: var(--gold-soft); font-size: .8rem; font-style: normal; }
-.aw-list em b { color: var(--gold); }
-.aw-list li.locked { opacity: .5; }
-.aw-list li.locked img { filter: grayscale(1); }
-.aw-list em.aw-off { color: var(--muted); }
-.aw-list .aw-loading { display: block; border: 0; background: none; }
+.hof-locked-icons { display: flex; flex: none; }
+.hof-locked-icons img { width: 22px; height: 26px; margin-right: -6px; filter: grayscale(1); }
+.hof-locked p { margin: 0 0 0 6px; color: var(--muted); font-size: .78rem; line-height: 1.3; }
+.hof-locked b { color: var(--text); }
