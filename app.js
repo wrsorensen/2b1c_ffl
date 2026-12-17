@@ -1,5 +1,8 @@
 /*
   2B1C FFL
+  v1.8.1 - Hall of Fame tightened: smaller year numbers, trophies, ribbon
+  and spacing so each season takes about half the height. Bottom tab
+  renamed Champs -> Hall of Fame.
   v1.8.0 - Hall of Fame (Champs tab rework). Newest champion is a gold
   hero banner with a big throne; older seasons are banners led by a huge
   outlined year, so seasons no longer run together. Runner-up ("First
