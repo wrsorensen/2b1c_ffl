@@ -1,5 +1,10 @@
 /*
   2B1C FFL
+  v1.8.1 - Hall of Fame tightened: smaller year numbers, trophies, ribbon
+  and spacing so each season takes about half the height. Bottom tab
+  renamed Champs -> HOF. Hero shows the big year too; year sits beside
+  the champion and Standings sits right, so info fills the width. Award drawer toned down: compact rows,
+  small icons, no big gold tiles.
   v1.8.0 - Hall of Fame (Champs tab rework). Newest champion is a gold
   hero banner with a big throne; older seasons are banners led by a huge
   outlined year, so seasons no longer run together. Runner-up ("First
@@ -3716,21 +3721,25 @@ function seasonBannerHtml_(champ, history, isHero) {
   return `
     <article class="hof-season${isHero ? " hof-hero" : ""}${hasAwards ? " has-ribbon" : ""}">
       ${ribbon}
-      ${isHero
-        ? `<span class="hof-kicker">Reigning champion · ${escapeHtml(year)}</span>`
-        : `<h3 class="hof-year" aria-label="${escapeHtml(year)} season">${escapeHtml(year)}</h3>`}
-      <div class="hof-champ">
-        <img class="hof-cup" src="assets/awards/championship-trophy.svg" alt="Championship trophy">
-        <div>
-          ${isHero ? "" : `<span class="hof-lbl">Champion</span>`}
-          <strong>${escapeHtml(champTeam)}</strong>
-          <small>${escapeHtml(champ.championManager || "")}</small>
-          ${fromEspn}
+      ${isHero ? `<span class="hof-kicker">Reigning champion</span>` : ""}
+      <div class="hof-top">
+        <h3 class="hof-year" aria-label="${escapeHtml(year)} season">${escapeHtml(year)}</h3>
+        <div class="hof-champ">
+          <img class="hof-cup" src="assets/awards/championship-trophy.svg" alt="Championship trophy">
+          <div>
+            <strong>${escapeHtml(champTeam)}</strong>
+            <small>${escapeHtml(champ.championManager || "")}</small>
+            ${fromEspn}
+          </div>
         </div>
       </div>
-      ${ruTeam ? `<p class="hof-line hof-ru"><img src="assets/awards/runner-up-trophy.svg" alt=""><span><b>First loser:</b> ${escapeHtml(ruTeam)}${champ.runnerUpManager ? ` <i>· ${escapeHtml(champ.runnerUpManager)}</i>` : ""}</span></p>` : ""}
-      ${last ? `<p class="hof-line hof-last"><span class="hof-last-tag">Last</span><span><b>${escapeHtml(last.teamName)}</b>${last.manager ? ` <i>· ${escapeHtml(last.manager)}</i>` : ""}${last.record ? ` <i>· ${escapeHtml(last.record)}</i>` : ""}</span></p>` : ""}
-      <button type="button" class="hof-standings" data-season="${escapeHtml(year)}">Final standings ›</button>
+      <div class="hof-foot">
+        <div class="hof-lines">
+          ${ruTeam ? `<p class="hof-line hof-ru"><img src="assets/awards/runner-up-trophy.svg" alt=""><span><b>First loser:</b> ${escapeHtml(ruTeam)}${champ.runnerUpManager ? ` <i>· ${escapeHtml(champ.runnerUpManager)}</i>` : ""}</span></p>` : ""}
+          ${last ? `<p class="hof-line hof-last"><span class="hof-last-tag">Last</span><span><b>${escapeHtml(last.teamName)}</b>${last.manager ? ` <i>· ${escapeHtml(last.manager)}</i>` : ""}${last.record ? ` <i>· ${escapeHtml(last.record)}</i>` : ""}</span></p>` : ""}
+        </div>
+        <button type="button" class="hof-standings" data-season="${escapeHtml(year)}">Standings ›</button>
+      </div>
     </article>`;
 }
 

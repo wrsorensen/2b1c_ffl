@@ -3817,3 +3817,80 @@ select:focus {
 .hof-locked-icons img { width: 22px; height: 26px; margin-right: -6px; filter: grayscale(1); }
 .hof-locked p { margin: 0 0 0 6px; color: var(--muted); font-size: .78rem; line-height: 1.3; }
 .hof-locked b { color: var(--text); }
+
+/* v1.8.1 - Hall of Fame tightened: each season about half as tall */
+.hof-head h2 { margin: 2px 4px 8px; font-size: 1.6rem; }
+.hof-wall { gap: 12px; }
+.hof-season { gap: 5px; padding: 8px 4px 0; border-top-width: 1px; }
+.hof-season.has-ribbon { padding-right: 62px; }
+.hof-year { font-size: 2.1rem; -webkit-text-stroke-width: 1.2px; }
+.hof-cup { width: 30px; height: 40px; }
+.hof-champ { gap: 9px; }
+.hof-champ strong { font-size: 1.25rem; }
+.hof-champ small { margin-top: 0; font-size: .78rem; }
+.hof-lbl { display: none; }
+.hof-line { gap: 6px; font-size: .82rem; }
+.hof-ru img { width: 16px; height: 19px; }
+.hof-last-tag { font-size: .62rem; padding: 1px 5px; }
+.hof-standings { min-height: 32px; font-size: .8rem; }
+.hof-pending { min-height: 96px; }
+.hof-hero { gap: 7px; padding: 12px 12px 6px; border-radius: 18px; }
+.hof-hero.has-ribbon { padding-right: 70px; }
+.hof-hero .hof-cup { width: 60px; height: 80px; }
+.hof-hero .hof-champ strong { font-size: 1.6rem; }
+.hof-kicker { font-size: .74rem; }
+.hof-src { margin-top: 3px; font-size: .66rem; }
+.hof-ribbon { width: 50px; height: 96px; padding: 6px 3px 20px; right: 4px; }
+.hof-ribbon-yr { font-size: .95rem; }
+.hof-ribbon-mini { width: 20px; height: 27px; }
+.hof-ribbon-txt { font-size: .44rem; }
+.hof-hero .hof-ribbon { width: 56px; height: 108px; right: 8px; }
+
+/* v1.8.1 - quieter award drawer: compact rows instead of big gold tiles */
+.hof-award-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.hof-award {
+  grid-template-columns: 38px minmax(0, 1fr);
+  justify-items: start;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 0;
+  border: 0;
+  border-bottom: 1px solid rgba(255,255,255,.07);
+  border-radius: 0;
+  padding: 9px 2px;
+  background: none;
+  text-align: left;
+}
+.hof-award img { grid-row: 1 / span 3; width: 38px; height: 46px; }
+.hof-award strong { color: var(--text); font-size: .86rem; }
+.hof-award small { display: none; }
+.hof-winner {
+  margin-top: 0;
+  color: var(--gold-soft);
+  font-family: inherit;
+  font-size: .86rem;
+  font-weight: 800;
+}
+.hof-award em { font-size: .74rem; }
+.hof-locked { margin-top: 10px; border: 0; padding: 4px 2px; opacity: .6; }
+
+/* v1.8.1 - use the width: year beside champ, standings right, big year in hero */
+.hof-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+.hof-top .hof-champ { flex: 1 1 150px; min-width: 0; }
+.hof-hero .hof-year { font-size: 3rem; -webkit-text-stroke-width: 1.5px; }
+.hof-hero .hof-cup { width: 52px; height: 69px; }
+.hof-hero .hof-champ strong { font-size: 1.45rem; }
+.hof-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+}
+.hof-lines { display: grid; gap: 4px; min-width: 0; padding-bottom: 8px; }
+.hof-standings { flex: none; justify-self: auto; }
+.hof-line i { white-space: nowrap; }
