@@ -3894,3 +3894,73 @@ select:focus {
 .hof-lines { display: grid; gap: 4px; min-width: 0; padding-bottom: 8px; }
 .hof-standings { flex: none; justify-self: auto; }
 .hof-line i { white-space: nowrap; }
+
+/* v1.8.2 - one layout for every season: year left, throne + owners right */
+.hof-top {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+.hof-top .hof-champ { flex: none; }
+.hof-year,
+.hof-hero .hof-year { font-size: 2.5rem; -webkit-text-stroke-width: 1.3px; }
+.hof-hero .hof-cup { width: 40px; height: 53px; }
+.hof-hero .hof-champ strong { font-size: 1.4rem; }
+.hof-kicker { display: block; font-size: .68rem; line-height: 1.2; }
+.hof-hero { padding: 10px 12px 4px; }
+.hof-wait { font-size: .86rem; line-height: 1.3; }
+.hof-wait span { color: #7f8997; font-size: .74rem; }
+.hof-pending { min-height: 0; padding-bottom: 8px; }
+.hof-lines { padding-left: 2px; }
+
+/* Final standings popup in the Hall of Fame look */
+.hof-modal-year { margin: 0; font-size: 2.2rem; }
+.hof-st-row {
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  border-bottom: 1px solid rgba(255,255,255,.07);
+  border-radius: 0;
+  padding: 8px 4px;
+  background: none;
+}
+.hof-st-row:last-child { border-bottom: 0; }
+.hof-rank {
+  justify-self: center;
+  color: transparent;
+  font-family: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
+  font-size: 1.35rem;
+  -webkit-text-stroke: 1px var(--muted);
+}
+.hof-rank-cup { justify-self: center; width: 26px; height: 34px; }
+.hof-rank-last {
+  border-radius: 6px;
+  padding: 2px 5px;
+  color: #ffd7d5;
+  background: rgba(181,77,73,.35);
+  font-family: inherit;
+  font-size: .62rem;
+  font-weight: 900;
+  -webkit-text-stroke: 0;
+}
+.hof-st-main { display: grid; min-width: 0; }
+.hof-st-main strong { overflow-wrap: anywhere; }
+.hof-st-meta { display: grid; justify-items: end; text-align: right; }
+.hof-st-meta b { color: var(--text); font-size: .8rem; }
+.hof-st-meta small { color: var(--gold-soft); }
+.hof-st-row.is-champ {
+  border-radius: 12px;
+  border: 1px solid rgba(216,180,93,.45);
+  background: linear-gradient(135deg, rgba(239,217,143,.18), rgba(216,180,93,.05));
+}
+.hof-st-row.is-champ strong {
+  color: var(--gold);
+  font-family: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
+  font-size: 1.15rem;
+  font-weight: 400;
+}
+.hof-st-row.is-ru strong { color: #dbe3ee; }
+.hof-st-row.is-last strong { color: #ffd7d5; }
+.hof-pending.has-ribbon { min-height: 104px; }
