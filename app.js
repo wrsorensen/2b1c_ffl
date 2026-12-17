@@ -1,5 +1,15 @@
 /*
   2B1C FFL
+  v1.7.0 - Champs + Awards. Champs tab now shows each season's champion
+  with a gold "Golden Throne" trophy, the runner-up with a silver one, and
+  a Last Place Shame line taken from the LeagueHistory rows (highest
+  FinalRank). Seasons from 2026 on get a purple participation-ribbon
+  button ("'26 Participation Trophies") that opens that year's awards.
+  Robbed, JV Wins, Cease And Desist and By The Foreskin are computed from
+  ESPN's regular-season scoreboards (loaded only when the ribbon is
+  tapped); the four lineup/projection awards show "unlocks next season".
+  If the live season has no Champions row yet it still gets a card.
+  Art lives in assets/awards/.
   v1.6.33 - Audit top 5. (1) Oracle button hidden on Shit Show so it stops
   covering Send. (2) Scores first on Home: slogan moved to the login
   screen, Hot Sheet starts collapsed to a one-line teaser (tap to open;
@@ -3627,40 +3637,188 @@ function cssEscape_(value) {
 }
 
 
+// v1.7.0 - Champs + Awards. Champion (gold throne) + runner-up (silver
+// throne) stay big, last place comes from the same LeagueHistory rows the
+// season standings modal uses (highest FinalRank), and seasons from
+// AWARDS_START_SEASON on get a purple participation-ribbon button that opens
+// that year's awards. v1 awards are computed in the browser from ESPN's
+// regular-season scoreboards (weeks 1..regularSeasonWeeks); lineup and
+// projection awards need a weekly snapshot and show as "unlocks" for now.
+const AWARDS_START_SEASON = 2026;
+const AWARDS_LIVE_SEASON = 2026; // the season ESPN.gs serves by default
+const AWARD_DEFS = [
+  { key: "bigBrain", name: "Big Brain Energy", icon: "big-brain-energy", desc: "Best lineup efficiency (most of your max possible points)" },
+  { key: "blindfolded", name: "Blindfolded Lineup", icon: "blindfolded-lineup", desc: "Worst lineup efficiency (most points left on the bench)" },
+  { key: "robbed", name: "Robbed", icon: "robbed", desc: "Highest score in a loss" },
+  { key: "jvWins", name: "JV Wins", icon: "jv-wins", desc: "Lowest score that still won" },
+  { key: "ceaseDesist", name: "Cease And Desist", icon: "cease-and-desist", desc: "Biggest blowout of the season" },
+  { key: "foreskin", name: "By The Foreskin", icon: "by-the-foreskin", desc: "Narrowest win of the season" },
+  { key: "espnRogue", name: "ESPN Rogue", icon: "espn-rogue", desc: "Beat ESPN's starter projection by the most" },
+  { key: "autoPilot", name: "ESPN Auto-Pilot", icon: "espn-auto-pilot", desc: "Missed ESPN's starter projection by the most" }
+];
+const AWARD_KEYS_LIVE = new Set(["robbed", "jvWins", "ceaseDesist", "foreskin"]);
+const awardsCache_ = {};
+
+function lastPlaceForSeason_(history, season) {
+  const rows = (history || []).filter((row) => String(row.season) === String(season) && Number(row.finalRank) > 0);
+  if (!rows.length) return null;
+  return rows.reduce((worst, row) => (Number(row.finalRank) > Number(worst.finalRank) ? row : worst));
+}
+
+function participationRibbonHtml_(label, extraClass = "") {
+  return `<span class="aw-satin" aria-hidden="true"></span>${awLaurel_(false)}<img class="aw-mini" src="assets/awards/participation-throne.svg" alt="" aria-hidden="true"><span class="aw-pt">${escapeHtml(label)}</span>${awLaurel_(true)}`;
+}
+
+function awLaurel_(flip) {
+  const leaves = [[9, 8, -70], [15, 9, -20], [7, 15, -60], [14, 17, -15], [7, 23, -45], [15, 25, -5], [10, 31, -30], [18, 32, 10]]
+    .map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="4.2" ry="1.9" transform="rotate(${r} ${x} ${y})" fill="currentColor"/>`).join("");
+  return `<svg class="aw-laurel${flip ? " flip" : ""}" viewBox="0 0 30 40" aria-hidden="true"><path d="M24 38C10 32 6 18 12 4" fill="none" stroke="currentColor" stroke-width="1.6"/>${leaves}</svg>`;
+}
+
 function renderChampions(champions, history = []) {
   const section = document.getElementById("champs");
   section.innerHTML = `
     <section class="card champs-intro-card">
-      <h3>Champions Wall</h3>
-      <p class="muted">Champions by season. Click a season for final standings.</p>
+      <h3>Champs + Awards</h3>
+      <p class="muted">Champions by season. Tap a season for final standings.</p>
     </section>
   `;
 
-  if (!champions.length) {
-    section.innerHTML += `<section class="card"><p class="muted">No champion rows loaded yet.</p></section>`;
-    return;
+  const rows = [...champions];
+  // The live season may not be in the Champions sheet yet; still give it a
+  // card so its participation trophies can be opened.
+  if (!rows.some((c) => String(c.year) === String(AWARDS_LIVE_SEASON))) {
+    rows.push({ year: String(AWARDS_LIVE_SEASON), pending: true });
   }
 
   const grid = document.createElement("section");
   grid.className = "champ-grid";
 
-  [...champions]
+  rows
     .sort((a, b) => Number(b.year || 0) - Number(a.year || 0))
     .forEach((champ) => {
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = "champ-year-card";
+      const year = String(champ.year);
+      const last = lastPlaceForSeason_(history, year);
+      const hasAwards = Number(year) >= AWARDS_START_SEASON;
+      const card = document.createElement("article");
+      card.className = "champ-year-card aw-season";
       card.innerHTML = `
-        <span class="champ-year">${escapeHtml(champ.year)}</span>
-        <strong>${escapeHtml(champ.championTeam || champ.champion || "TBD")}</strong>
-        <small>Manager: ${escapeHtml(champ.championManager || "TBD")}</small>
-        <span class="runner-line">Runner-up: ${escapeHtml(champ.runnerUpTeam || champ.runnerUp || "TBD")}</span>
+        <button type="button" class="aw-standings-btn" aria-label="${escapeHtml(year)} final standings">
+          <span class="champ-year">${escapeHtml(year)}</span>
+          <span class="aw-champ">
+            <img class="aw-cup" src="assets/awards/championship-trophy.svg" alt="">
+            <span><span class="aw-lbl">Champion</span><strong>${escapeHtml(champ.championTeam || champ.champion || "TBD")}</strong><small>${escapeHtml(champ.championManager || (champ.pending ? "Not entered yet" : "TBD"))}</small></span>
+          </span>
+          <span class="aw-ru">
+            <img class="aw-scup" src="assets/awards/runner-up-trophy.svg" alt="">
+            <span><span class="aw-lbl">Runner-up</span><strong>${escapeHtml(champ.runnerUpTeam || champ.runnerUp || "TBD")}</strong><small>${escapeHtml(champ.runnerUpManager || "")}</small></span>
+          </span>
+          ${last ? `<span class="aw-shame"><span class="aw-lbl">Last place shame</span><b>${escapeHtml(last.teamName)}</b> · ${escapeHtml(last.manager || "")}${last.record ? ` · ${escapeHtml(last.record)}` : ""}</span>` : ""}
+        </button>
+        ${hasAwards
+          ? `<button type="button" class="aw-ribbon" data-season="${escapeHtml(year)}">${participationRibbonHtml_(`’${year.slice(2)} Participation Trophies`)}</button>`
+          : `<p class="aw-none">Participation trophies start with ${AWARDS_START_SEASON}</p>`}
       `;
-      card.addEventListener("click", () => openSeasonStandings(champ.year));
+      card.querySelector(".aw-standings-btn").addEventListener("click", () => openSeasonStandings(year));
+      const ribbonBtn = card.querySelector(".aw-ribbon");
+      if (ribbonBtn) ribbonBtn.addEventListener("click", () => openSeasonAwards_(year));
       grid.appendChild(card);
     });
 
   section.appendChild(grid);
+}
+
+// Pure: takes scoreboard games (normalizeScoreboard_ shape) for the weeks
+// that count, returns the four score-based awards.
+function computeScoreAwards_(games) {
+  let robbed = null, jvWins = null, ceaseDesist = null, foreskin = null;
+  (games || []).forEach((g) => {
+    if (g.homeTeamId == null || g.awayTeamId == null) return; // bye
+    const home = Number(g.homeScore || 0), away = Number(g.awayScore || 0);
+    if (!home && !away) return; // not played
+    if (home === away) return; // tie
+    const homeWon = home > away;
+    const win = homeWon ? { team: g.homeTeamName, pts: home } : { team: g.awayTeamName, pts: away };
+    const loss = homeWon ? { team: g.awayTeamName, pts: away } : { team: g.homeTeamName, pts: home };
+    const margin = Math.round((win.pts - loss.pts) * 100) / 100;
+    const base = { week: g.week, winTeam: win.team, winPts: win.pts, lossTeam: loss.team, lossPts: loss.pts, margin };
+    if (!robbed || loss.pts > robbed.lossPts) robbed = base;
+    if (!jvWins || win.pts < jvWins.winPts) jvWins = base;
+    if (!ceaseDesist || margin > ceaseDesist.margin) ceaseDesist = base;
+    if (!foreskin || margin < foreskin.margin) foreskin = base;
+  });
+  return { robbed, jvWins, ceaseDesist, foreskin };
+}
+
+function awardLine_(key, g) {
+  if (!g) return { team: "", detail: "No games found" };
+  const pts = (n) => Number(n).toFixed(2);
+  const score = `Wk ${g.week} · ${pts(g.winPts)}-${pts(g.lossPts)}`;
+  if (key === "robbed") return { team: g.lossTeam, detail: `${pts(g.lossPts)} pts and still lost to ${g.winTeam} · Wk ${g.week}` };
+  if (key === "jvWins") return { team: g.winTeam, detail: `Won with ${pts(g.winPts)} pts over ${g.lossTeam} · Wk ${g.week}` };
+  if (key === "ceaseDesist") return { team: g.winTeam, detail: `Beat ${g.lossTeam} by ${pts(g.margin)} · ${score}` };
+  return { team: g.winTeam, detail: `Beat ${g.lossTeam} by ${pts(g.margin)} · ${score}` };
+}
+
+async function loadSeasonGames_(season) {
+  if (awardsCache_[season]) return awardsCache_[season];
+  const weeks = Number(state.regularSeasonWeeks) || 14;
+  const list = Array.from({ length: weeks }, (_, i) => i + 1);
+  const games = [];
+  // 4 at a time so we don't fire 14 Apps Script calls at once.
+  for (let i = 0; i < list.length; i += 4) {
+    const batch = list.slice(i, i + 4);
+    const results = await Promise.all(batch.map((week) => api("espnScoreboard", { week, season })));
+    results.forEach((res, j) => (res.scoreboard || []).forEach((g) => games.push({ ...g, week: batch[j] })));
+  }
+  awardsCache_[season] = games;
+  return games;
+}
+
+async function openSeasonAwards_(season) {
+  closeSeasonStandings();
+  const existing = document.getElementById("awardsModal");
+  if (existing) existing.remove();
+
+  const modal = document.createElement("div");
+  modal.id = "awardsModal";
+  modal.className = "modal-backdrop";
+  modal.innerHTML = `
+    <section class="modal-card aw-modal" role="dialog" aria-modal="true" aria-label="${escapeHtml(season)} participation trophies">
+      <div class="modal-head">
+        <div class="aw-ribbon aw-head">${participationRibbonHtml_(`’${String(season).slice(2)} Participation Trophies`)}</div>
+        <button class="ghost-btn modal-close" type="button">Close</button>
+      </div>
+      <p class="muted aw-sub">Regular season, weeks 1-${Number(state.regularSeasonWeeks) || 14}. A manager can win more than one.</p>
+      <div class="modal-body"><ul class="aw-list" id="awardsList"><li class="aw-loading muted">Counting the damage…</li></ul></div>
+    </section>
+  `;
+  modal.addEventListener("click", (event) => { if (event.target === modal) modal.remove(); });
+  document.body.appendChild(modal);
+  modal.querySelector(".modal-close").addEventListener("click", () => modal.remove());
+
+  const list = modal.querySelector("#awardsList");
+  let computed = null;
+  let failed = false;
+  try {
+    computed = computeScoreAwards_(await loadSeasonGames_(season));
+  } catch (err) {
+    failed = true;
+  }
+  if (!document.body.contains(modal)) return;
+
+  list.innerHTML = AWARD_DEFS.map((def) => {
+    const live = AWARD_KEYS_LIVE.has(def.key);
+    let winner = `<em class="aw-off">Unlocks ${Number(season) + 1} season</em>`;
+    if (live) {
+      if (failed) winner = `<em class="aw-off">Couldn't reach ESPN - try again</em>`;
+      else {
+        const line = awardLine_(def.key, computed[def.key]);
+        winner = `<em><b>${escapeHtml(line.team)}</b> ${escapeHtml(line.detail)}</em>`;
+      }
+    }
+    return `<li class="${live ? "" : "locked"}"><img src="assets/awards/${def.icon}.svg" alt=""><div><strong>${escapeHtml(def.name)}</strong><small>${escapeHtml(def.desc)}</small>${winner}</div></li>`;
+  }).join("");
 }
 
 function openSeasonStandings(season) {
