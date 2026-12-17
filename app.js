@@ -1,5 +1,15 @@
 /*
   2B1C FFL
+  v1.8.0 - Hall of Fame (Champs tab rework). Newest champion is a gold
+  hero banner with a big throne; older seasons are banners led by a huge
+  outlined year, so seasons no longer run together. Runner-up ("First
+  loser", silver throne) and last place are one-liners. Each card has a
+  "Final standings" link instead of being a hidden button. The purple
+  participation ribbon now hangs from the banner corner and opens a 2x2
+  award wall; the 4 locked awards collapse into one line. The live season
+  fills its champion/runner-up from ESPN's championship game when the
+  Champions sheet has no row yet (marked "From ESPN"). Oracle button is
+  hidden on this tab. Intro card removed.
   v1.7.0 - Champs + Awards. Champs tab now shows each season's champion
   with a gold "Golden Throne" trophy, the runner-up with a silver one, and
   a Last Place Shame line taken from the LeagueHistory rows (highest
@@ -3637,13 +3647,14 @@ function cssEscape_(value) {
 }
 
 
-// v1.7.0 - Champs + Awards. Champion (gold throne) + runner-up (silver
-// throne) stay big, last place comes from the same LeagueHistory rows the
-// season standings modal uses (highest FinalRank), and seasons from
-// AWARDS_START_SEASON on get a purple participation-ribbon button that opens
-// that year's awards. v1 awards are computed in the browser from ESPN's
-// regular-season scoreboards (weeks 1..regularSeasonWeeks); lineup and
-// projection awards need a weekly snapshot and show as "unlocks" for now.
+// v1.8.0 - Hall of Fame. The newest season with a champion is the hero
+// banner (big gold throne); older seasons are banners with a huge outlined
+// year. Runner-up (silver throne) and last place are one-liners. Seasons
+// from AWARDS_START_SEASON on get a hanging purple participation ribbon
+// that opens that year's award wall. If the live season isn't in the
+// Champions sheet yet, its champion + runner-up come from the ESPN
+// championship game (same bracket logic as Home); the Sheet stays the
+// record for past years. Last place still comes only from LeagueHistory.
 const AWARDS_START_SEASON = 2026;
 const AWARDS_LIVE_SEASON = 2026; // the season ESPN.gs serves by default
 const AWARD_DEFS = [
@@ -3665,67 +3676,129 @@ function lastPlaceForSeason_(history, season) {
   return rows.reduce((worst, row) => (Number(row.finalRank) > Number(worst.finalRank) ? row : worst));
 }
 
-function participationRibbonHtml_(label, extraClass = "") {
-  return `<span class="aw-satin" aria-hidden="true"></span>${awLaurel_(false)}<img class="aw-mini" src="assets/awards/participation-throne.svg" alt="" aria-hidden="true"><span class="aw-pt">${escapeHtml(label)}</span>${awLaurel_(true)}`;
+function managerForTeam_(season, teamName) {
+  const rows = state.appData?.teamsDivisions || [];
+  const row = rows.find((r) => String(r.season) === String(season) && r.teamName === teamName)
+    || rows.find((r) => r.teamName === teamName);
+  if (!row) return "";
+  return [row.manager, row.coManager].filter(Boolean).join(" / ");
 }
 
-function awLaurel_(flip) {
-  const leaves = [[9, 8, -70], [15, 9, -20], [7, 15, -60], [14, 17, -15], [7, 23, -45], [15, 25, -5], [10, 31, -30], [18, 32, 10]]
-    .map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="4.2" ry="1.9" transform="rotate(${r} ${x} ${y})" fill="currentColor"/>`).join("");
-  return `<svg class="aw-laurel${flip ? " flip" : ""}" viewBox="0 0 30 40" aria-hidden="true"><path d="M24 38C10 32 6 18 12 4" fill="none" stroke="currentColor" stroke-width="1.6"/>${leaves}</svg>`;
+// Hanging satin ribbon, like a classic purple participation ribbon.
+function hangingRibbonHtml_(season) {
+  return `
+    <button type="button" class="hof-ribbon" data-season="${escapeHtml(season)}" aria-label="${escapeHtml(season)} participation trophies">
+      <span class="hof-ribbon-sheen" aria-hidden="true"></span>
+      <span class="hof-ribbon-yr">’${escapeHtml(String(season).slice(2))}</span>
+      <img class="hof-ribbon-mini" src="assets/awards/participation-throne.svg" alt="" aria-hidden="true">
+      <span class="hof-ribbon-txt">Participation<br>Trophies</span>
+    </button>`;
+}
+
+function seasonBannerHtml_(champ, history, isHero) {
+  const year = String(champ.year);
+  const last = lastPlaceForSeason_(history, year);
+  const hasAwards = Number(year) >= AWARDS_START_SEASON;
+  const champTeam = champ.championTeam || champ.champion || "";
+  const ruTeam = champ.runnerUpTeam || champ.runnerUp || "";
+  const ribbon = hasAwards ? hangingRibbonHtml_(year) : "";
+  const fromEspn = champ.fromEspn ? `<span class="hof-src">From ESPN</span>` : "";
+
+  if (!champTeam) {
+    return `
+      <article class="hof-season hof-pending${hasAwards ? " has-ribbon" : ""}">
+        ${ribbon}
+        <h3 class="hof-year" aria-label="${escapeHtml(year)} season">${escapeHtml(year)}</h3>
+        <p class="hof-wait">Champion not crowned yet.</p>
+      </article>`;
+  }
+
+  return `
+    <article class="hof-season${isHero ? " hof-hero" : ""}${hasAwards ? " has-ribbon" : ""}">
+      ${ribbon}
+      ${isHero
+        ? `<span class="hof-kicker">Reigning champion · ${escapeHtml(year)}</span>`
+        : `<h3 class="hof-year" aria-label="${escapeHtml(year)} season">${escapeHtml(year)}</h3>`}
+      <div class="hof-champ">
+        <img class="hof-cup" src="assets/awards/championship-trophy.svg" alt="Championship trophy">
+        <div>
+          ${isHero ? "" : `<span class="hof-lbl">Champion</span>`}
+          <strong>${escapeHtml(champTeam)}</strong>
+          <small>${escapeHtml(champ.championManager || "")}</small>
+          ${fromEspn}
+        </div>
+      </div>
+      ${ruTeam ? `<p class="hof-line hof-ru"><img src="assets/awards/runner-up-trophy.svg" alt=""><span><b>First loser:</b> ${escapeHtml(ruTeam)}${champ.runnerUpManager ? ` <i>· ${escapeHtml(champ.runnerUpManager)}</i>` : ""}</span></p>` : ""}
+      ${last ? `<p class="hof-line hof-last"><span class="hof-last-tag">Last</span><span><b>${escapeHtml(last.teamName)}</b>${last.manager ? ` <i>· ${escapeHtml(last.manager)}</i>` : ""}${last.record ? ` <i>· ${escapeHtml(last.record)}</i>` : ""}</span></p>` : ""}
+      <button type="button" class="hof-standings" data-season="${escapeHtml(year)}">Final standings ›</button>
+    </article>`;
 }
 
 function renderChampions(champions, history = []) {
   const section = document.getElementById("champs");
+  const rows = (champions || []).map((c) => ({ ...c }));
+  let live = rows.find((c) => String(c.year) === String(AWARDS_LIVE_SEASON));
+  if (!live) {
+    live = { year: String(AWARDS_LIVE_SEASON) };
+    rows.push(live);
+  }
+  const liveResult = state.liveSeasonResult;
+  if (!(live.championTeam || live.champion) && liveResult) {
+    Object.assign(live, liveResult, { fromEspn: true });
+  }
+
+  rows.sort((a, b) => Number(b.year || 0) - Number(a.year || 0));
+  const heroYear = (rows.find((c) => c.championTeam || c.champion) || {}).year;
+
   section.innerHTML = `
-    <section class="card champs-intro-card">
-      <h3>Champs + Awards</h3>
-      <p class="muted">Champions by season. Tap a season for final standings.</p>
+    <header class="hof-head"><h2>Hall of Fame</h2></header>
+    <section class="hof-wall">
+      ${rows.map((c) => seasonBannerHtml_(c, history, String(c.year) === String(heroYear))).join("")}
     </section>
   `;
 
-  const rows = [...champions];
-  // The live season may not be in the Champions sheet yet; still give it a
-  // card so its participation trophies can be opened.
-  if (!rows.some((c) => String(c.year) === String(AWARDS_LIVE_SEASON))) {
-    rows.push({ year: String(AWARDS_LIVE_SEASON), pending: true });
+  section.querySelectorAll(".hof-standings").forEach((btn) => btn.addEventListener("click", () => openSeasonStandings(btn.dataset.season)));
+  section.querySelectorAll(".hof-ribbon").forEach((btn) => btn.addEventListener("click", () => openSeasonAwards_(btn.dataset.season)));
+
+  if (!(live.championTeam || live.champion) && !state.liveSeasonResultTried) loadLiveSeasonResult_();
+}
+
+// Champion + runner-up of the live season from ESPN's championship game.
+// Only fills in once that game has a winner; otherwise the season shows
+// "Champion not crowned yet".
+async function loadLiveSeasonResult_() {
+  state.liveSeasonResultTried = true;
+  try {
+    if (!state.regularSeasonWeeks || !state.playoffTeamCount) {
+      const settings = await api("espnSettings");
+      const sched = settings.scheduleSettings || {};
+      const total = Number(sched.matchupPeriodCount) || null;
+      state.regularSeasonWeeks = state.regularSeasonWeeks || Number(sched.regularSeasonMatchupPeriodCount) || total;
+      state.playoffTeamCount = state.playoffTeamCount || Number(sched.playoffTeamCount) || null;
+    }
+    const regular = Number(state.regularSeasonWeeks);
+    const teamCount = Number(state.playoffTeamCount);
+    if (!regular || !(teamCount > 1)) return;
+    const rounds = Math.ceil(Math.log2(teamCount));
+    const byWeek = {};
+    for (let w = regular + 1; w <= regular + rounds; w++) byWeek[w] = await getPlayoffWeekGames_(w);
+    const finalWeek = regular + rounds;
+    const tagged = classifyPlayoffWeeks_(byWeek)[finalWeek] || [];
+    const title = tagged.find((g) => g.playoffTierType === PLAYOFF_TIER_WINNERS && !g.isBye && (g.winner === "HOME" || g.winner === "AWAY"));
+    if (!title) return;
+    const homeWon = title.winner === "HOME";
+    const championTeam = homeWon ? title.homeTeamName : title.awayTeamName;
+    const runnerUpTeam = homeWon ? title.awayTeamName : title.homeTeamName;
+    state.liveSeasonResult = {
+      championTeam,
+      championManager: managerForTeam_(AWARDS_LIVE_SEASON, championTeam),
+      runnerUpTeam,
+      runnerUpManager: managerForTeam_(AWARDS_LIVE_SEASON, runnerUpTeam)
+    };
+    if (state.appData) renderChampions(state.appData.champions || [], state.appData.leagueHistory || []);
+  } catch (err) {
+    // ESPN down: the live season keeps its "not crowned yet" banner.
   }
-
-  const grid = document.createElement("section");
-  grid.className = "champ-grid";
-
-  rows
-    .sort((a, b) => Number(b.year || 0) - Number(a.year || 0))
-    .forEach((champ) => {
-      const year = String(champ.year);
-      const last = lastPlaceForSeason_(history, year);
-      const hasAwards = Number(year) >= AWARDS_START_SEASON;
-      const card = document.createElement("article");
-      card.className = "champ-year-card aw-season";
-      card.innerHTML = `
-        <button type="button" class="aw-standings-btn" aria-label="${escapeHtml(year)} final standings">
-          <span class="champ-year">${escapeHtml(year)}</span>
-          <span class="aw-champ">
-            <img class="aw-cup" src="assets/awards/championship-trophy.svg" alt="">
-            <span><span class="aw-lbl">Champion</span><strong>${escapeHtml(champ.championTeam || champ.champion || "TBD")}</strong><small>${escapeHtml(champ.championManager || (champ.pending ? "Not entered yet" : "TBD"))}</small></span>
-          </span>
-          <span class="aw-ru">
-            <img class="aw-scup" src="assets/awards/runner-up-trophy.svg" alt="">
-            <span><span class="aw-lbl">Runner-up</span><strong>${escapeHtml(champ.runnerUpTeam || champ.runnerUp || "TBD")}</strong><small>${escapeHtml(champ.runnerUpManager || "")}</small></span>
-          </span>
-          ${last ? `<span class="aw-shame"><span class="aw-lbl">Last place shame</span><b>${escapeHtml(last.teamName)}</b> · ${escapeHtml(last.manager || "")}${last.record ? ` · ${escapeHtml(last.record)}` : ""}</span>` : ""}
-        </button>
-        ${hasAwards
-          ? `<button type="button" class="aw-ribbon" data-season="${escapeHtml(year)}">${participationRibbonHtml_(`’${year.slice(2)} Participation Trophies`)}</button>`
-          : `<p class="aw-none">Participation trophies start with ${AWARDS_START_SEASON}</p>`}
-      `;
-      card.querySelector(".aw-standings-btn").addEventListener("click", () => openSeasonStandings(year));
-      const ribbonBtn = card.querySelector(".aw-ribbon");
-      if (ribbonBtn) ribbonBtn.addEventListener("click", () => openSeasonAwards_(year));
-      grid.appendChild(card);
-    });
-
-  section.appendChild(grid);
 }
 
 // Pure: takes scoreboard games (normalizeScoreboard_ shape) for the weeks
@@ -3784,20 +3857,25 @@ async function openSeasonAwards_(season) {
   modal.id = "awardsModal";
   modal.className = "modal-backdrop";
   modal.innerHTML = `
-    <section class="modal-card aw-modal" role="dialog" aria-modal="true" aria-label="${escapeHtml(season)} participation trophies">
+    <section class="modal-card hof-modal" role="dialog" aria-modal="true" aria-label="${escapeHtml(season)} participation trophies">
       <div class="modal-head">
-        <div class="aw-ribbon aw-head">${participationRibbonHtml_(`’${String(season).slice(2)} Participation Trophies`)}</div>
+        <div>
+          <span class="mini-label">’${escapeHtml(String(season).slice(2))} Participation Trophies</span>
+          <h3>${escapeHtml(season)} awards</h3>
+        </div>
         <button class="ghost-btn modal-close" type="button">Close</button>
       </div>
-      <p class="muted aw-sub">Regular season, weeks 1-${Number(state.regularSeasonWeeks) || 14}. A manager can win more than one.</p>
-      <div class="modal-body"><ul class="aw-list" id="awardsList"><li class="aw-loading muted">Counting the damage…</li></ul></div>
+      <div class="modal-body">
+        <p class="muted hof-sub">Regular season, weeks 1-${Number(state.regularSeasonWeeks) || 14}. A manager can win more than one.</p>
+        <div class="hof-awards" id="awardsWall"><p class="muted">Counting the damage…</p></div>
+      </div>
     </section>
   `;
   modal.addEventListener("click", (event) => { if (event.target === modal) modal.remove(); });
   document.body.appendChild(modal);
   modal.querySelector(".modal-close").addEventListener("click", () => modal.remove());
 
-  const list = modal.querySelector("#awardsList");
+  const wall = modal.querySelector("#awardsWall");
   let computed = null;
   let failed = false;
   try {
@@ -3807,18 +3885,22 @@ async function openSeasonAwards_(season) {
   }
   if (!document.body.contains(modal)) return;
 
-  list.innerHTML = AWARD_DEFS.map((def) => {
-    const live = AWARD_KEYS_LIVE.has(def.key);
-    let winner = `<em class="aw-off">Unlocks ${Number(season) + 1} season</em>`;
-    if (live) {
-      if (failed) winner = `<em class="aw-off">Couldn't reach ESPN - try again</em>`;
-      else {
-        const line = awardLine_(def.key, computed[def.key]);
-        winner = `<em><b>${escapeHtml(line.team)}</b> ${escapeHtml(line.detail)}</em>`;
-      }
+  const liveDefs = AWARD_DEFS.filter((d) => AWARD_KEYS_LIVE.has(d.key));
+  const lockedDefs = AWARD_DEFS.filter((d) => !AWARD_KEYS_LIVE.has(d.key));
+  const tiles = liveDefs.map((def) => {
+    let winner = `<em class="hof-off">Couldn't reach ESPN - try again</em>`;
+    if (!failed) {
+      const line = awardLine_(def.key, computed[def.key]);
+      winner = `<b class="hof-winner">${escapeHtml(line.team)}</b><em>${escapeHtml(line.detail)}</em>`;
     }
-    return `<li class="${live ? "" : "locked"}"><img src="assets/awards/${def.icon}.svg" alt=""><div><strong>${escapeHtml(def.name)}</strong><small>${escapeHtml(def.desc)}</small>${winner}</div></li>`;
+    return `<article class="hof-award"><img src="assets/awards/${def.icon}.svg" alt=""><strong>${escapeHtml(def.name)}</strong><small>${escapeHtml(def.desc)}</small>${winner}</article>`;
   }).join("");
+  const locked = `
+    <div class="hof-locked">
+      <div class="hof-locked-icons">${lockedDefs.map((d) => `<img src="assets/awards/${d.icon}.svg" alt="">`).join("")}</div>
+      <p><b>${lockedDefs.length} more unlock in ${Number(season) + 1}:</b> ${lockedDefs.map((d) => escapeHtml(d.name)).join(", ")}</p>
+    </div>`;
+  wall.innerHTML = `<div class="hof-award-grid">${tiles}</div>${locked}`;
 }
 
 function openSeasonStandings(season) {
@@ -4810,9 +4892,9 @@ function managerInitials(name) {
 
 function showTab(id) {
   state.currentTab = id;
-  // Oracle button floats over the Shit Show composer's Send button - hide
-  // it there; it's still on every other tab.
-  document.getElementById("botFabBtn")?.classList.toggle("hidden", id === "trash");
+  // Oracle button floats over the Shit Show composer's Send button and the
+  // Hall of Fame banners - hide it on those two tabs.
+  document.getElementById("botFabBtn")?.classList.toggle("hidden", id === "trash" || id === "champs");
 
   document.querySelectorAll(".page").forEach((page) => page.classList.remove("active"));
   document.getElementById(id).classList.add("active");
