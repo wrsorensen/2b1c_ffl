@@ -3845,7 +3845,6 @@ select:focus {
 .hof-ribbon-mini { width: 20px; height: 27px; }
 .hof-ribbon-txt { font-size: .44rem; }
 .hof-hero .hof-ribbon { width: 56px; height: 108px; right: 8px; }
-.bottom-nav button[data-tab="champs"] { white-space: nowrap; letter-spacing: -.01em; }
 
 /* v1.8.1 - quieter award drawer: compact rows instead of big gold tiles */
 .hof-award-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
@@ -3874,3 +3873,24 @@ select:focus {
 }
 .hof-award em { font-size: .74rem; }
 .hof-locked { margin-top: 10px; border: 0; padding: 4px 2px; opacity: .6; }
+
+/* v1.8.1 - use the width: year beside champ, standings right, big year in hero */
+.hof-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+.hof-top .hof-champ { flex: 1 1 150px; min-width: 0; }
+.hof-hero .hof-year { font-size: 3rem; -webkit-text-stroke-width: 1.5px; }
+.hof-hero .hof-cup { width: 52px; height: 69px; }
+.hof-hero .hof-champ strong { font-size: 1.45rem; }
+.hof-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+}
+.hof-lines { display: grid; gap: 4px; min-width: 0; padding-bottom: 8px; }
+.hof-standings { flex: none; justify-self: auto; }
+.hof-line i { white-space: nowrap; }
